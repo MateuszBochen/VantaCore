@@ -5,6 +5,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import vantaCore.application.shared.application.event.envelope.ActorType;
 import vantaCore.application.shared.domain.accessControl.Resource;
 
 import java.util.List;
@@ -22,9 +23,12 @@ import java.util.UUID;
  everything else here, see ImportSourceComment. */
 public final class ImportJobSecurityContext {
 
+    // ACTOR_IMPORT isn't a permission - it marks events raised from here as caused by an import
+    // (still attributed to the real user, see EventActorResolver).
     private static final List<GrantedAuthority> AUTHORITIES = List.of(
         new SimpleGrantedAuthority("RESOURCE_" + Resource.TICKET_MANAGE.getCode()),
-        new SimpleGrantedAuthority("RESOURCE_" + Resource.COMMENT_CREATE.getCode())
+        new SimpleGrantedAuthority("RESOURCE_" + Resource.COMMENT_CREATE.getCode()),
+        new SimpleGrantedAuthority(ActorType.IMPORT.authority())
     );
 
     private ImportJobSecurityContext() {

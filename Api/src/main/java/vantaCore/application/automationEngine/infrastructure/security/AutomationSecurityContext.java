@@ -5,6 +5,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import vantaCore.application.shared.application.event.envelope.ActorType;
 import vantaCore.application.shared.domain.accessControl.Resource;
 
 import java.util.List;
@@ -25,9 +26,12 @@ public final class AutomationSecurityContext {
 
     public static final UUID SYSTEM_USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
+    // ACTOR_AUTOMATION isn't a permission - it marks events raised from here as caused by
+    // automation (see EventActorResolver).
     private static final List<GrantedAuthority> AUTHORITIES = List.of(
         new SimpleGrantedAuthority("RESOURCE_" + Resource.TICKET_MANAGE.getCode()),
-        new SimpleGrantedAuthority("RESOURCE_" + Resource.COMMENT_CREATE.getCode())
+        new SimpleGrantedAuthority("RESOURCE_" + Resource.COMMENT_CREATE.getCode()),
+        new SimpleGrantedAuthority(ActorType.AUTOMATION.authority())
     );
 
     private AutomationSecurityContext() {

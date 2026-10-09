@@ -35,6 +35,7 @@ import vantaCore.application.shared.application.command.CommandBusInterface;
 import vantaCore.application.shared.application.dto.Notification;
 import vantaCore.application.shared.application.exception.ClientException;
 import vantaCore.application.ticket.appliaction.command.propagateProgress.PropagateProgressCommand;
+import vantaCore.application.shared.application.event.envelope.EventCorrelationContext;
 import vantaCore.application.ticket.appliaction.command.upsertTicket.UpsertTicketCommand;
 import vantaCore.application.ticket.appliaction.dto.RelatedTicketRequest;
 import vantaCore.application.ticket.appliaction.dto.UpsertTicketRequest;
@@ -118,9 +119,14 @@ public class ImportJobRunner {
         List<FieldMapping> mappings,
         Map<String, UUID> valueMap
     ) {
+        // The job id as correlation id: every event the whole import causes (tickets, comments,
+        // attachments) is traceable back to this one job.
         this.importExecutor.execute(() -> ImportJobSecurityContext.runAs(
             startedByUserId,
-            () -> run(jobId, projectId, provider, connectionId, csvContent, mappings, valueMap)
+            () -> EventCorrelationContext.runWithCorrelation(
+                jobId.value(),
+                () -> run(jobId, projectId, provider, connectionId, csvContent, mappings, valueMap)
+            )
         ));
     }
 
