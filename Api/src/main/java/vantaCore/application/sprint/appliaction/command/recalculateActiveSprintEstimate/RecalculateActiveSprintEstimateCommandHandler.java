@@ -1,6 +1,8 @@
 package vantaCore.application.sprint.appliaction.command.recalculateActiveSprintEstimate;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.sprint.domain.event.SprintEstimateWasRecalculated;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.shared.application.command.CommandHandlerInterface;
 import vantaCore.application.sprint.appliaction.service.SprintBurndownRecorder;
 import vantaCore.application.sprint.appliaction.service.SprintEstimateCalculator;
@@ -18,15 +20,18 @@ final public class RecalculateActiveSprintEstimateCommandHandler
     private final SprintAggregateRepositoryInterface repository;
     private final SprintEstimateCalculator estimateCalculator;
     private final SprintBurndownRecorder burndownRecorder;
+    private final EventBusInterface eventBus;
 
     public RecalculateActiveSprintEstimateCommandHandler(
         SprintAggregateRepositoryInterface repository,
         SprintEstimateCalculator estimateCalculator,
-        SprintBurndownRecorder burndownRecorder
+        SprintBurndownRecorder burndownRecorder,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.estimateCalculator = estimateCalculator;
         this.burndownRecorder = burndownRecorder;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -47,6 +52,8 @@ final public class RecalculateActiveSprintEstimateCommandHandler
             // UpsertSprintCommandHandler - a ticket being marked done should move the burndown
             // line right away, not just tonight.
             this.burndownRecorder.recordToday(updated);
+
+            this.eventBus.dispatch(new SprintEstimateWasRecalculated(updated.toSnapshot()));
         });
 
         return null;

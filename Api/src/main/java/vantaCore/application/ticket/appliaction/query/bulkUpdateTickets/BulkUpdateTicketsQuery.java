@@ -1,5 +1,6 @@
 package vantaCore.application.ticket.appliaction.query.bulkUpdateTickets;
 
+import vantaCore.application.shared.domain.event.StateChanging;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import vantaCore.application.shared.domain.accessControl.RequiresResource;
@@ -16,6 +17,7 @@ import java.util.UUID;
 // instead of here, same "one source of truth, no bulk-only rules" principle as the rest of this
 // feature.
 @RequiresResource(Resource.TICKET_VIEW)
+@StateChanging
 final public class BulkUpdateTicketsQuery {
 
     @NotNull

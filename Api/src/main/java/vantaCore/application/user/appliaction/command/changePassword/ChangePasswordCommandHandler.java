@@ -1,6 +1,8 @@
 package vantaCore.application.user.appliaction.command.changePassword;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.EventBusInterface;
+import vantaCore.application.user.domain.event.UserPasswordWasChanged;
 import vantaCore.application.shared.application.command.CommandHandlerInterface;
 import vantaCore.application.shared.application.security.CurrentUserProviderInterface;
 import vantaCore.application.user.appliaction.dto.ChangePasswordRequest;
@@ -17,15 +19,18 @@ final public class ChangePasswordCommandHandler implements CommandHandlerInterfa
     private final UserAggregateRepositoryInterface repository;
     private final CurrentUserProviderInterface currentUserProvider;
     private final ChangePasswordPolicy policy;
+    private final EventBusInterface eventBus;
 
     public ChangePasswordCommandHandler(
         UserAggregateRepositoryInterface repository,
         CurrentUserProviderInterface currentUserProvider,
-        ChangePasswordPolicy policy
+        ChangePasswordPolicy policy,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.currentUserProvider = currentUserProvider;
         this.policy = policy;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -36,6 +41,8 @@ final public class ChangePasswordCommandHandler implements CommandHandlerInterfa
         this.policy.check(new ChangePasswordPolicy.Check(user, request.getCurrentPassword(), request.getNewPassword())).assertAllowed();
 
         this.repository.save(user.withPassword(Password.fromRaw(request.getNewPassword())));
+
+        this.eventBus.dispatch(new UserPasswordWasChanged(user.getId().value()));
 
         return null;
     }

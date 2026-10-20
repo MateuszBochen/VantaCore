@@ -12,7 +12,9 @@ import vantaCore.application.project.domain.vo.StartingNumber;
 import vantaCore.application.project.domain.vo.Status;
 import vantaCore.application.project.domain.vo.WorkflowStep;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -175,6 +177,29 @@ public class ProjectAggregate {
             return Optional.empty();
         }
         return Optional.of(new ProjectStatusDoneFlagWasChanged(this.id.value(), becameDone, becameNotDone));
+    }
+
+    /** Which settings sections differ from `previous` (names match the external snapshot keys) -
+     empty when the save changed nothing. Compared per section, not per item: consumers re-read the
+     whole section from the event's snapshot anyway. */
+    public List<String> changedSettingsSince(ProjectAggregate previous) {
+        List<String> changed = new ArrayList<>();
+        addIfChanged(changed, "name", this.name, previous.name);
+        addIfChanged(changed, "prefix", this.prefix, previous.prefix);
+        addIfChanged(changed, "startingNumber", this.startingNumber, previous.startingNumber);
+        addIfChanged(changed, "estimateUnit", this.estimateUnit, previous.estimateUnit);
+        addIfChanged(changed, "statuses", this.statuses, previous.statuses);
+        addIfChanged(changed, "issueTypes", this.issueTypes, previous.issueTypes);
+        addIfChanged(changed, "automationRules", this.automationRules, previous.automationRules);
+        addIfChanged(changed, "flags", this.flags, previous.flags);
+        addIfChanged(changed, "customFieldDefinitions", this.customFieldDefinitions, previous.customFieldDefinitions);
+        return changed;
+    }
+
+    private static void addIfChanged(List<String> changed, String section, Object current, Object previous) {
+        if (!Objects.equals(current, previous)) {
+            changed.add(section);
+        }
     }
 
     /** The "auto-set status when all children are done" rule configured for a parent of this issue

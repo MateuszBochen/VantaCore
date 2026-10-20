@@ -1,6 +1,8 @@
 package vantaCore.application.vcs.appliaction.query.regenerateVcsConnectionSecret;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.vcs.domain.event.VcsConnectionSecretWasRegenerated;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.shared.application.exception.VcsConnectionNotFoundException;
 import vantaCore.application.shared.application.query.Item;
 import vantaCore.application.shared.application.query.QueryHandlerInterface;
@@ -19,15 +21,18 @@ final public class RegenerateVcsConnectionSecretQueryHandler
     private final VcsConnectionRepositoryInterface connectionRepository;
     private final VcsWebhookUrl webhookUrl;
     private final SecretGenerator secretGenerator;
+    private final EventBusInterface eventBus;
 
     public RegenerateVcsConnectionSecretQueryHandler(
         VcsConnectionRepositoryInterface connectionRepository,
         VcsWebhookUrl webhookUrl,
-        SecretGenerator secretGenerator
+        SecretGenerator secretGenerator,
+        EventBusInterface eventBus
     ) {
         this.connectionRepository = connectionRepository;
         this.webhookUrl = webhookUrl;
         this.secretGenerator = secretGenerator;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -49,6 +54,8 @@ final public class RegenerateVcsConnectionSecretQueryHandler
         ).regenerateSecret(newSecret);
 
         this.connectionRepository.save(connection);
+
+        this.eventBus.dispatch(new VcsConnectionSecretWasRegenerated(connectionId.value(), snapshot.projectId()));
 
         // Re-derived, not the snapshot's old one - Bitbucket embeds the secret in the URL itself
         // (see VcsWebhookUrl), so the URL the caller needs to re-paste into their provider changes

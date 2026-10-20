@@ -1,6 +1,9 @@
 package vantaCore.application.role.appliaction.command.updateRole;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.domain.accessControl.Resource;
+import vantaCore.application.shared.application.event.EventBusInterface;
+import vantaCore.application.role.domain.event.RoleWasChanged;
 import vantaCore.application.role.appliaction.dto.RoleRequest;
 import vantaCore.application.role.domain.RoleAggregate;
 import vantaCore.application.role.domain.policy.NonSystemRolePolicy;
@@ -12,20 +15,26 @@ import vantaCore.application.shared.application.exception.RoleNotFoundException;
 import vantaCore.application.shared.application.exception.UnprocessableEntityException;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Component
 final public class UpdateRoleCommandHandler implements CommandHandlerInterface<UpdateRoleCommand> {
 
     private final RoleAggregateRepositoryInterface repository;
     private final NonSystemRolePolicy nonSystemRolePolicy;
+    private final EventBusInterface eventBus;
 
     public UpdateRoleCommandHandler(
         RoleAggregateRepositoryInterface repository,
-        NonSystemRolePolicy nonSystemRolePolicy
+        NonSystemRolePolicy nonSystemRolePolicy,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.nonSystemRolePolicy = nonSystemRolePolicy;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -48,6 +57,20 @@ final public class UpdateRoleCommandHandler implements CommandHandlerInterface<U
         RoleAggregate role = existing.changeRole(request.getName(), request.getResources());
         this.repository.save(role);
 
+        if (!Objects.equals(role.getName(), existing.getName()) || !role.getResources().equals(existing.getResources())) {
+            this.eventBus.dispatch(new RoleWasChanged(
+                role.getId().value(),
+                role.getName(),
+                codes(role.getResources()),
+                existing.getName(),
+                codes(existing.getResources())
+            ));
+        }
+
         return null;
+    }
+
+    private static Set<String> codes(Set<Resource> resources) {
+        return resources.stream().map(Resource::getCode).collect(Collectors.toSet());
     }
 }

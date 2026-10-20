@@ -1,6 +1,8 @@
 package vantaCore.application.board.appliaction.command.updateBoard;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.board.domain.event.BoardWasChanged;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.board.appliaction.dto.BoardRequestConverter;
 import vantaCore.application.board.appliaction.dto.CreateBoardRequest;
 import vantaCore.application.board.domain.BoardAggregate;
@@ -12,6 +14,7 @@ import vantaCore.application.shared.application.command.CommandHandlerInterface;
 import vantaCore.application.shared.application.exception.BoardNotFoundException;
 import vantaCore.application.shared.application.exception.ProjectNotFoundException;
 
+import java.util.List;
 import java.util.UUID;
 
 @Component
@@ -19,13 +22,16 @@ final public class UpdateBoardCommandHandler implements CommandHandlerInterface<
 
     private final BoardAggregateRepositoryInterface repository;
     private final ProjectAggregateRepositoryInterface projectRepository;
+    private final EventBusInterface eventBus;
 
     public UpdateBoardCommandHandler(
         BoardAggregateRepositoryInterface repository,
-        ProjectAggregateRepositoryInterface projectRepository
+        ProjectAggregateRepositoryInterface projectRepository,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.projectRepository = projectRepository;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -50,6 +56,11 @@ final public class UpdateBoardCommandHandler implements CommandHandlerInterface<
         );
 
         this.repository.save(board);
+
+        List<String> changedFields = board.changedSince(existing);
+        if (!changedFields.isEmpty()) {
+            this.eventBus.dispatch(new BoardWasChanged(board.toSnapshot(), existing.toSnapshot(), changedFields));
+        }
 
         return null;
     }

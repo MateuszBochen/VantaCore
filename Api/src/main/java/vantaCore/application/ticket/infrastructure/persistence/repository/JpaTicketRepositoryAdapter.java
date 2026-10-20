@@ -275,6 +275,19 @@ public class JpaTicketRepositoryAdapter implements TicketAggregateRepositoryInte
     }
 
     @Override
+    @SuppressWarnings("unchecked")
+    public List<IssueTypeStatusUsage> countByProjectIdGroupedByIssueTypeAndStatus(UUID projectId) {
+        List<Object[]> rows = this.entityManager.createNativeQuery(
+                "SELECT issue_type_id, status_id, count(*) FROM tickets WHERE project_id = ?1 GROUP BY issue_type_id, status_id"
+            )
+            .setParameter(1, projectId)
+            .getResultList();
+        return rows.stream()
+            .map(row -> new IssueTypeStatusUsage((UUID) row[0], (UUID) row[1], ((Number) row[2]).longValue()))
+            .toList();
+    }
+
+    @Override
     @Transactional
     public void markDoneAtForStatuses(UUID projectId, Set<UUID> statusIds) {
         if (statusIds.isEmpty()) {

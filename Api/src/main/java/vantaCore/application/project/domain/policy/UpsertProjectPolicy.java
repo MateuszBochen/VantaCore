@@ -11,13 +11,17 @@ import vantaCore.application.shared.application.dto.Notification;
 import vantaCore.application.shared.application.dto.NotificationCollection;
 import vantaCore.application.shared.domain.policy.PolicyInterface;
 import vantaCore.application.ticket.domain.repository.TicketAggregateRepositoryInterface;
+import vantaCore.application.ticket.domain.repository.TicketAggregateRepositoryInterface.IssueTypeStatusUsage;
 
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Component
 final public class UpsertProjectPolicy implements PolicyInterface<ProjectAggregate> {
@@ -56,6 +60,8 @@ final public class UpsertProjectPolicy implements PolicyInterface<ProjectAggrega
         }
 
         this.checkIntegrity(project, notificationCollection);
+        this.checkWorkflowsUsable(project, notificationCollection);
+        this.checkTicketsKeepValidTypeAndStatus(project, notificationCollection);
         this.checkNumberingLock(project, notificationCollection);
 
         return notificationCollection;
@@ -182,6 +188,94 @@ final public class UpsertProjectPolicy implements PolicyInterface<ProjectAggrega
                 ));
             }
         }
+    }
+
+    // A ticket's status must be one of its issue type's workflow statuses (UpsertTicketPolicy), so an
+    // issue type with no workflow can't hold a single ticket - saving one used to succeed and left
+    // the project unable to create/edit any ticket of that type. Same for the initial status every
+    // new ticket of the type starts in.
+    private void checkWorkflowsUsable(ProjectAggregate project, NotificationCollection notificationCollection) {
+        for (IssueType issueType : project.getIssueTypes()) {
+            if (issueType.workflow().isEmpty()) {
+                notificationCollection.append(new Notification(
+                    "issue-type-without-workflow",
+                    "Issue type '" + issueType.name() + "' needs at least one status in its workflow",
+                    true
+                ));
+            } else if (issueType.initialStatusId() == null) {
+                notificationCollection.append(new Notification(
+                    "issue-type-without-initial-status",
+                    "Issue type '" + issueType.name() + "' needs an initial status",
+                    true
+                ));
+            }
+        }
+    }
+
+    // Tickets keep their issueTypeId/statusId (no FK to the project tables), so a save that drops an
+    // issue type, or a status from the workflow of an issue type tickets are in, would strand them:
+    // they'd no longer pass UpsertTicketPolicy and couldn't be edited or placed on boards. Names
+    // come from the currently stored project, since a removed type/status isn't in the new one.
+    private void checkTicketsKeepValidTypeAndStatus(ProjectAggregate project, NotificationCollection notificationCollection) {
+        List<IssueTypeStatusUsage> usages = this.ticketAggregateRepository.countByProjectIdGroupedByIssueTypeAndStatus(project.getId().value());
+        if (usages.isEmpty()) {
+            return;
+        }
+
+        ProjectAggregate existing = this.projectAggregateRepository.findById(project.getId()).orElse(null);
+        Map<UUID, IssueType> newTypesById = project.getIssueTypes().stream()
+            .collect(Collectors.toMap(IssueType::id, issueType -> issueType));
+
+        Map<UUID, Long> ticketsOnRemovedType = new LinkedHashMap<>();
+        Map<List<UUID>, Long> ticketsOnRemovedStatus = new LinkedHashMap<>();
+
+        for (IssueTypeStatusUsage usage : usages) {
+            IssueType issueType = newTypesById.get(usage.issueTypeId());
+            if (issueType == null) {
+                ticketsOnRemovedType.merge(usage.issueTypeId(), usage.count(), Long::sum);
+                continue;
+            }
+
+            boolean statusStillInWorkflow = usage.statusId() == null || issueType.workflow().stream()
+                .anyMatch(step -> step.statusId().equals(usage.statusId()));
+            if (!statusStillInWorkflow) {
+                ticketsOnRemovedStatus.merge(List.of(usage.issueTypeId(), usage.statusId()), usage.count(), Long::sum);
+            }
+        }
+
+        ticketsOnRemovedType.forEach((issueTypeId, count) -> notificationCollection.append(new Notification(
+            "issue-type-in-use",
+            "Issue type '" + issueTypeName(existing, issueTypeId) + "' can't be removed - " + count + " ticket(s) use it",
+            true
+        )));
+
+        ticketsOnRemovedStatus.forEach((typeAndStatus, count) -> notificationCollection.append(new Notification(
+            "status-in-use",
+            "Status '" + statusName(existing, project, typeAndStatus.get(1)) + "' can't be removed from the workflow of issue type '"
+                + newTypesById.get(typeAndStatus.get(0)).name() + "' - " + count + " ticket(s) of that type are in it",
+            true
+        )));
+    }
+
+    private String issueTypeName(ProjectAggregate existing, UUID issueTypeId) {
+        if (existing == null) {
+            return issueTypeId.toString();
+        }
+        return existing.getIssueTypes().stream()
+            .filter(issueType -> issueType.id().equals(issueTypeId))
+            .map(IssueType::name)
+            .findFirst()
+            .orElse(issueTypeId.toString());
+    }
+
+    private String statusName(ProjectAggregate existing, ProjectAggregate project, UUID statusId) {
+        return Stream.of(project, existing)
+            .filter(Objects::nonNull)
+            .flatMap(candidate -> candidate.getStatuses().stream())
+            .filter(status -> status.id().equals(statusId))
+            .map(Status::name)
+            .findFirst()
+            .orElse(statusId.toString());
     }
 
     // Set<Status> doesn't dedupe by id alone (record equality is over every field), so two entries

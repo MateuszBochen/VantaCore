@@ -1,6 +1,8 @@
 package vantaCore.application.accessToken.appliaction.command.revokeAccessToken;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.EventBusInterface;
+import vantaCore.application.accessToken.domain.event.AccessTokenWasRevoked;
 import vantaCore.application.accessToken.domain.repository.PersonalAccessTokenRepositoryInterface;
 import vantaCore.application.accessToken.domain.vo.AccessTokenId;
 import vantaCore.application.shared.application.command.CommandHandlerInterface;
@@ -16,10 +18,12 @@ final public class RevokeAccessTokenCommandHandler implements CommandHandlerInte
 
     private final PersonalAccessTokenRepositoryInterface repository;
     private final CurrentUserProviderInterface currentUserProvider;
+    private final EventBusInterface eventBus;
 
-    public RevokeAccessTokenCommandHandler(PersonalAccessTokenRepositoryInterface repository, CurrentUserProviderInterface currentUserProvider) {
+    public RevokeAccessTokenCommandHandler(PersonalAccessTokenRepositoryInterface repository, CurrentUserProviderInterface currentUserProvider, EventBusInterface eventBus) {
         this.repository = repository;
         this.currentUserProvider = currentUserProvider;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -32,6 +36,8 @@ final public class RevokeAccessTokenCommandHandler implements CommandHandlerInte
             .orElseThrow(AccessTokenNotFoundException::new);
 
         this.repository.deleteById(id);
+
+        this.eventBus.dispatch(new AccessTokenWasRevoked(id.value(), currentUserId));
 
         return null;
     }

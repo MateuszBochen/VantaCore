@@ -1,6 +1,8 @@
 package vantaCore.application.user.appliaction.command.createUser;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.EventBusInterface;
+import vantaCore.application.user.domain.event.UserWasCreated;
 import vantaCore.application.role.domain.RoleAggregate;
 import vantaCore.application.role.domain.repository.RoleAggregateRepositoryInterface;
 import vantaCore.application.role.domain.vo.RoleId;
@@ -22,15 +24,18 @@ final public class CreateUserCommandHandler implements CommandHandlerInterface<C
     private final CreateUserPolicy createUserPolicy;
     private final UserAggregateRepositoryInterface repository;
     private final RoleAggregateRepositoryInterface roleAggregateRepository;
+    private final EventBusInterface eventBus;
 
     public CreateUserCommandHandler(
         CreateUserPolicy createUserPolicy,
         UserAggregateRepositoryInterface repository,
-        RoleAggregateRepositoryInterface roleAggregateRepository
+        RoleAggregateRepositoryInterface roleAggregateRepository,
+        EventBusInterface eventBus
     ) {
         this.createUserPolicy = createUserPolicy;
         this.repository = repository;
         this.roleAggregateRepository = roleAggregateRepository;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -60,6 +65,15 @@ final public class CreateUserCommandHandler implements CommandHandlerInterface<C
         );
 
         repository.save(userAggregate);
+
+        this.eventBus.dispatch(new UserWasCreated(
+            userAggregate.getId().value(),
+            userEmail.value(),
+            userData.getFirstName(),
+            userData.getLastName(),
+            roleIds.stream().map(RoleId::value).collect(Collectors.toSet()),
+            false
+        ));
 
         return null;
     }

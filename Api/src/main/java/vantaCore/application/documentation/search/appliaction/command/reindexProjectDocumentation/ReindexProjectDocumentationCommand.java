@@ -1,5 +1,6 @@
 package vantaCore.application.documentation.search.appliaction.command.reindexProjectDocumentation;
 
+import vantaCore.application.shared.domain.event.NoDomainEvent;
 import jakarta.validation.constraints.NotNull;
 import vantaCore.application.shared.domain.accessControl.RequiresResource;
 import vantaCore.application.shared.domain.accessControl.Resource;
@@ -9,6 +10,7 @@ import java.util.UUID;
 // Same gate as PUT-ing the documentation itself - triggering a reindex causes the same write
 // (documentation_chunks) a save's event handler would, just without changing the source content.
 @RequiresResource(Resource.DOCUMENTATION_UPDATE)
+@NoDomainEvent(reason = "Rebuilds the derived search index only - no business state changes")
 final public class ReindexProjectDocumentationCommand {
 
     @NotNull

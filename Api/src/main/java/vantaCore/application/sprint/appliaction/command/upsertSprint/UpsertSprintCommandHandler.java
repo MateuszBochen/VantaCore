@@ -1,6 +1,9 @@
 package vantaCore.application.sprint.appliaction.command.upsertSprint;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.sprint.domain.event.SprintWasChanged;
+import vantaCore.application.sprint.domain.event.SprintWasCreated;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.board.domain.BoardAggregate;
 import vantaCore.application.board.domain.repository.BoardAggregateRepositoryInterface;
 import vantaCore.application.board.domain.vo.BoardId;
@@ -35,6 +38,7 @@ final public class UpsertSprintCommandHandler implements CommandHandlerInterface
     private final UpsertSprintPolicy upsertSprintPolicy;
     private final SprintEstimateCalculator estimateCalculator;
     private final SprintBurndownRecorder burndownRecorder;
+    private final EventBusInterface eventBus;
 
     public UpsertSprintCommandHandler(
         SprintAggregateRepositoryInterface repository,
@@ -42,7 +46,8 @@ final public class UpsertSprintCommandHandler implements CommandHandlerInterface
         TicketAggregateRepositoryInterface ticketRepository,
         UpsertSprintPolicy upsertSprintPolicy,
         SprintEstimateCalculator estimateCalculator,
-        SprintBurndownRecorder burndownRecorder
+        SprintBurndownRecorder burndownRecorder,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.boardRepository = boardRepository;
@@ -50,6 +55,7 @@ final public class UpsertSprintCommandHandler implements CommandHandlerInterface
         this.upsertSprintPolicy = upsertSprintPolicy;
         this.estimateCalculator = estimateCalculator;
         this.burndownRecorder = burndownRecorder;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -107,6 +113,15 @@ final public class UpsertSprintCommandHandler implements CommandHandlerInterface
 
         if (isActive) {
             this.burndownRecorder.recordToday(sprint);
+        }
+
+        if (existing.isEmpty()) {
+            this.eventBus.dispatch(new SprintWasCreated(sprint.toSnapshot()));
+        } else {
+            List<String> changedFields = sprint.changedPlanningSince(existing.get());
+            if (!changedFields.isEmpty()) {
+                this.eventBus.dispatch(new SprintWasChanged(sprint.toSnapshot(), existing.get().toSnapshot(), changedFields));
+            }
         }
 
         return null;

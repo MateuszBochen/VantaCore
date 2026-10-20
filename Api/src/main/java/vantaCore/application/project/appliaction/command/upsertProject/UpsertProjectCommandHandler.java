@@ -9,6 +9,8 @@ import vantaCore.application.project.appliaction.dto.StatusRequest;
 import vantaCore.application.project.appliaction.dto.UpsertProjectRequest;
 import vantaCore.application.project.appliaction.dto.WorkflowStepRequest;
 import vantaCore.application.project.domain.ProjectAggregate;
+import vantaCore.application.project.domain.event.ProjectSettingsWereChanged;
+import vantaCore.application.project.domain.event.ProjectWasCreated;
 import vantaCore.application.project.domain.policy.UpsertProjectPolicy;
 import vantaCore.application.project.domain.repository.ProjectAggregateRepositoryInterface;
 import vantaCore.application.project.domain.vo.AutomationRule;
@@ -73,6 +75,15 @@ final public class UpsertProjectCommandHandler implements CommandHandlerInterfac
         ProjectAggregate previous = this.repository.findById(project.getId()).orElse(null);
 
         this.repository.save(project);
+
+        if (previous == null) {
+            this.eventBus.dispatch(new ProjectWasCreated(project));
+        } else {
+            List<String> changedSections = project.changedSettingsSince(previous);
+            if (!changedSections.isEmpty()) {
+                this.eventBus.dispatch(new ProjectSettingsWereChanged(project, previous, changedSections));
+            }
+        }
 
         // Published AFTER the save, so reactors computing "is this ticket done" (sprint estimates)
         // already see the new flags - see ProjectStatusDoneFlagWasChanged.

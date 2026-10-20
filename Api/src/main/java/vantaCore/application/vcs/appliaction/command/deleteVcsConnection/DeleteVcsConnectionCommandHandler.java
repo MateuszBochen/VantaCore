@@ -1,6 +1,8 @@
 package vantaCore.application.vcs.appliaction.command.deleteVcsConnection;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.vcs.domain.event.VcsConnectionWasDeleted;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.shared.application.command.CommandHandlerInterface;
 import vantaCore.application.shared.application.exception.VcsConnectionNotFoundException;
 import vantaCore.application.vcs.domain.VcsConnectionSnapshot;
@@ -11,9 +13,11 @@ import vantaCore.application.vcs.domain.vo.VcsConnectionId;
 final public class DeleteVcsConnectionCommandHandler implements CommandHandlerInterface<DeleteVcsConnectionCommand> {
 
     private final VcsConnectionRepositoryInterface repository;
+    private final EventBusInterface eventBus;
 
-    public DeleteVcsConnectionCommandHandler(VcsConnectionRepositoryInterface repository) {
+    public DeleteVcsConnectionCommandHandler(VcsConnectionRepositoryInterface repository, EventBusInterface eventBus) {
         this.repository = repository;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -27,6 +31,8 @@ final public class DeleteVcsConnectionCommandHandler implements CommandHandlerIn
         }
 
         this.repository.deleteById(connectionId);
+
+        this.eventBus.dispatch(new VcsConnectionWasDeleted(connectionId.value(), connection.projectId()));
 
         return null;
     }

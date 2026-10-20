@@ -1,6 +1,8 @@
 package vantaCore.application.accessToken.appliaction.query.createAccessToken;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.EventBusInterface;
+import vantaCore.application.accessToken.domain.event.AccessTokenWasCreated;
 import vantaCore.application.accessToken.appliaction.dto.CreateAccessTokenRequest;
 import vantaCore.application.accessToken.appliaction.service.UserResourceLookup;
 import vantaCore.application.accessToken.domain.PersonalAccessTokenAggregate;
@@ -21,6 +23,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Component
 final public class CreateAccessTokenQueryHandler implements QueryHandlerInterface<CreateAccessTokenQuery, Item<CreatedAccessTokenResult>> {
@@ -30,19 +33,22 @@ final public class CreateAccessTokenQueryHandler implements QueryHandlerInterfac
     private final UserResourceLookup userResourceLookup;
     private final CurrentUserProviderInterface currentUserProvider;
     private final CreateAccessTokenPolicy policy;
+    private final EventBusInterface eventBus;
 
     public CreateAccessTokenQueryHandler(
         PersonalAccessTokenRepositoryInterface repository,
         UserAggregateRepositoryInterface userRepository,
         UserResourceLookup userResourceLookup,
         CurrentUserProviderInterface currentUserProvider,
-        CreateAccessTokenPolicy policy
+        CreateAccessTokenPolicy policy,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.userResourceLookup = userResourceLookup;
         this.currentUserProvider = currentUserProvider;
         this.policy = policy;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -78,6 +84,15 @@ final public class CreateAccessTokenQueryHandler implements QueryHandlerInterfac
         this.repository.save(issued.token());
 
         PersonalAccessTokenAggregate token = issued.token();
+
+        this.eventBus.dispatch(new AccessTokenWasCreated(
+            token.getId().value(),
+            userId,
+            token.getName(),
+            token.getTokenPrefix(),
+            token.getScopes().stream().map(Resource::getCode).collect(Collectors.toSet()),
+            token.getExpiresAt()
+        ));
         CreatedAccessTokenResult result = new CreatedAccessTokenResult(
             token.getId().value(),
             token.getName(),

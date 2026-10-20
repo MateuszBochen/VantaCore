@@ -1,6 +1,8 @@
 package vantaCore.application.vcs.appliaction.query.createVcsConnection;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.vcs.domain.event.VcsConnectionWasCreated;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.project.domain.repository.ProjectAggregateRepositoryInterface;
 import vantaCore.application.project.domain.vo.ProjectId;
 import vantaCore.application.shared.application.exception.ProjectNotFoundException;
@@ -25,19 +27,22 @@ final public class CreateVcsConnectionQueryHandler implements QueryHandlerInterf
     private final VcsWebhookUrl webhookUrl;
     private final CurrentUserProviderInterface currentUserProvider;
     private final SecretGenerator secretGenerator;
+    private final EventBusInterface eventBus;
 
     public CreateVcsConnectionQueryHandler(
         ProjectAggregateRepositoryInterface projectRepository,
         VcsConnectionRepositoryInterface connectionRepository,
         VcsWebhookUrl webhookUrl,
         CurrentUserProviderInterface currentUserProvider,
-        SecretGenerator secretGenerator
+        SecretGenerator secretGenerator,
+        EventBusInterface eventBus
     ) {
         this.projectRepository = projectRepository;
         this.connectionRepository = connectionRepository;
         this.webhookUrl = webhookUrl;
         this.currentUserProvider = currentUserProvider;
         this.secretGenerator = secretGenerator;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -60,6 +65,10 @@ final public class CreateVcsConnectionQueryHandler implements QueryHandlerInterf
         );
 
         this.connectionRepository.save(connection);
+
+        this.eventBus.dispatch(new VcsConnectionWasCreated(
+            connectionId.value(), projectId.value(), request.getProvider().name(), request.getRepoUrl()
+        ));
 
         String url = this.webhookUrl.of(request.getProvider(), connectionId, secret);
         VcsConnectionResult result = new VcsConnectionResult(connectionId.value(), request.getProvider(), request.getRepoUrl(), url, secret);

@@ -7,7 +7,9 @@ import vantaCore.application.sprint.domain.vo.SprintStatus;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -145,6 +147,25 @@ public class SprintAggregate {
             this.startedAt, this.startedByUserId, this.closedAt, this.closedByUserId, this.report,
             this.initialEstimateUnit, this.closingEstimateUnit, actualEstimateUnit
         );
+    }
+
+    /** Which planning fields differ from `previous` (name, startDate, endDate, ticketIds) - empty
+     when an edit changed nothing. Lifecycle (start/close) and estimates have their own events. */
+    public List<String> changedPlanningSince(SprintAggregate previous) {
+        List<String> changed = new ArrayList<>();
+        if (!Objects.equals(this.name, previous.name)) {
+            changed.add("name");
+        }
+        if (!Objects.equals(this.startDate, previous.startDate)) {
+            changed.add("startDate");
+        }
+        if (!Objects.equals(this.endDate, previous.endDate)) {
+            changed.add("endDate");
+        }
+        if (!Objects.equals(this.ticketIds, previous.ticketIds)) {
+            changed.add("ticketIds");
+        }
+        return changed;
     }
 
     public SprintSnapshot toSnapshot() {

@@ -1,5 +1,6 @@
 package vantaCore.application.vcs.appliaction.query.regenerateVcsConnectionSecret;
 
+import vantaCore.application.shared.domain.event.StateChanging;
 import jakarta.validation.constraints.NotNull;
 import vantaCore.application.shared.domain.accessControl.RequiresResource;
 import vantaCore.application.shared.domain.accessControl.Resource;
@@ -11,6 +12,7 @@ import java.util.UUID;
 // CreateVcsConnectionQuery/RegenerateWebhookSecretQuery. Closes the same "lost the secret" recovery
 // gap the Integrations & Webhooks sub-project called out explicitly for this feature.
 @RequiresResource(Resource.VCS_CONNECTION_MANAGE)
+@StateChanging
 final public class RegenerateVcsConnectionSecretQuery {
 
     @NotNull

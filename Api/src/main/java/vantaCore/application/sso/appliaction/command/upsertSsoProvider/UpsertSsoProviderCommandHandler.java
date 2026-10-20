@@ -1,6 +1,8 @@
 package vantaCore.application.sso.appliaction.command.upsertSsoProvider;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.sso.domain.event.SsoProviderWasConfigured;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.shared.application.command.CommandHandlerInterface;
 import vantaCore.application.sso.appliaction.dto.UpsertSsoProviderRequest;
 import vantaCore.application.sso.domain.SsoProviderConfigAggregate;
@@ -16,10 +18,12 @@ final public class UpsertSsoProviderCommandHandler implements CommandHandlerInte
 
     private final SsoProviderConfigRepositoryInterface repository;
     private final UpsertSsoProviderPolicy policy;
+    private final EventBusInterface eventBus;
 
-    public UpsertSsoProviderCommandHandler(SsoProviderConfigRepositoryInterface repository, UpsertSsoProviderPolicy policy) {
+    public UpsertSsoProviderCommandHandler(SsoProviderConfigRepositoryInterface repository, UpsertSsoProviderPolicy policy, EventBusInterface eventBus) {
         this.repository = repository;
         this.policy = policy;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -43,6 +47,17 @@ final public class UpsertSsoProviderCommandHandler implements CommandHandlerInte
         this.policy.check(updated).assertAllowed();
 
         this.repository.save(updated);
+
+        this.eventBus.dispatch(new SsoProviderWasConfigured(
+            updated.getProvider().name(),
+            updated.isEnabled(),
+            updated.getDisplayName(),
+            updated.getClientId(),
+            updated.getTenantId(),
+            updated.getIssuerUrl(),
+            updated.isAutoProvisionUsers(),
+            updated.hasClientSecret()
+        ));
 
         return null;
     }

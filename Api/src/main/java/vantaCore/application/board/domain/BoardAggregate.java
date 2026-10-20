@@ -3,7 +3,9 @@ package vantaCore.application.board.domain;
 import vantaCore.application.board.domain.vo.BoardId;
 import vantaCore.application.board.domain.vo.Column;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -73,6 +75,25 @@ public class BoardAggregate {
             allowEditTicketInActiveSprint, allowChangeEstimateInActiveSprint,
             allowAddTicketToActiveSprint, allowRemoveTicketFromActiveSprint
         );
+    }
+
+    /** Which settings differ from `previous` - empty when an edit changed nothing. */
+    public List<String> changedSince(BoardAggregate previous) {
+        List<String> changed = new ArrayList<>();
+        addIfChanged(changed, "name", this.name, previous.name);
+        addIfChanged(changed, "projectIds", this.projectIds, previous.projectIds);
+        addIfChanged(changed, "columns", this.columns, previous.columns);
+        addIfChanged(changed, "allowEditTicketInActiveSprint", this.allowEditTicketInActiveSprint, previous.allowEditTicketInActiveSprint);
+        addIfChanged(changed, "allowChangeEstimateInActiveSprint", this.allowChangeEstimateInActiveSprint, previous.allowChangeEstimateInActiveSprint);
+        addIfChanged(changed, "allowAddTicketToActiveSprint", this.allowAddTicketToActiveSprint, previous.allowAddTicketToActiveSprint);
+        addIfChanged(changed, "allowRemoveTicketFromActiveSprint", this.allowRemoveTicketFromActiveSprint, previous.allowRemoveTicketFromActiveSprint);
+        return changed;
+    }
+
+    private static void addIfChanged(List<String> changed, String field, Object current, Object previous) {
+        if (!Objects.equals(current, previous)) {
+            changed.add(field);
+        }
     }
 
     public BoardSnapshot toSnapshot() {

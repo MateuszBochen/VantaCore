@@ -1,5 +1,6 @@
 package vantaCore.application.importExport.appliaction.query.createImportConnection;
 
+import vantaCore.application.shared.domain.event.StateChanging;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import vantaCore.application.importExport.appliaction.dto.CreateImportConnectionRequest;
@@ -12,6 +13,7 @@ import java.util.UUID;
 // hand back the server-generated connectionId, which a Void-returning CommandBus can't do (same
 // "needs to hand back a result" precedent as LoginQuery/BulkUpdateTicketsQuery in CLAUDE.md).
 @RequiresResource(Resource.IMPORT_MANAGE)
+@StateChanging
 final public class CreateImportConnectionQuery {
 
     @NotNull

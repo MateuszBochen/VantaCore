@@ -1,6 +1,8 @@
 package vantaCore.application.file.appliaction.command.uploadEditorImage;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.file.domain.event.FileWasUploaded;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.file.appliaction.dto.FileUploadPayload;
 import vantaCore.application.file.domain.FileAggregate;
 import vantaCore.application.file.domain.policy.FileUploadCheck;
@@ -23,17 +25,20 @@ final public class UploadEditorImageCommandHandler implements CommandHandlerInte
     private final FileStorageInterface storage;
     private final FileUploadPolicy fileUploadPolicy;
     private final CurrentUserProviderInterface currentUserProvider;
+    private final EventBusInterface eventBus;
 
     public UploadEditorImageCommandHandler(
         FileAggregateRepositoryInterface repository,
         FileStorageInterface storage,
         FileUploadPolicy fileUploadPolicy,
-        CurrentUserProviderInterface currentUserProvider
+        CurrentUserProviderInterface currentUserProvider,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.storage = storage;
         this.fileUploadPolicy = fileUploadPolicy;
         this.currentUserProvider = currentUserProvider;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -65,6 +70,8 @@ final public class UploadEditorImageCommandHandler implements CommandHandlerInte
         );
 
         this.repository.save(file);
+
+        this.eventBus.dispatch(new FileWasUploaded(file.toSnapshot(), null));
 
         return null;
     }

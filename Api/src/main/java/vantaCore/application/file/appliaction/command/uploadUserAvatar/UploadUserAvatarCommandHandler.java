@@ -1,6 +1,9 @@
 package vantaCore.application.file.appliaction.command.uploadUserAvatar;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.file.domain.event.FileWasDeleted;
+import vantaCore.application.file.domain.event.FileWasUploaded;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.file.appliaction.PublicFileUrl;
 import vantaCore.application.file.appliaction.dto.FileUploadPayload;
 import vantaCore.application.file.domain.FileAggregate;
@@ -28,19 +31,22 @@ final public class UploadUserAvatarCommandHandler implements CommandHandlerInter
     private final UserAggregateRepositoryInterface userRepository;
     private final FileUploadPolicy fileUploadPolicy;
     private final CurrentUserProviderInterface currentUserProvider;
+    private final EventBusInterface eventBus;
 
     public UploadUserAvatarCommandHandler(
         FileAggregateRepositoryInterface repository,
         FileStorageInterface storage,
         UserAggregateRepositoryInterface userRepository,
         FileUploadPolicy fileUploadPolicy,
-        CurrentUserProviderInterface currentUserProvider
+        CurrentUserProviderInterface currentUserProvider,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.storage = storage;
         this.userRepository = userRepository;
         this.fileUploadPolicy = fileUploadPolicy;
         this.currentUserProvider = currentUserProvider;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -78,6 +84,8 @@ final public class UploadUserAvatarCommandHandler implements CommandHandlerInter
 
         updateProfileAvatarUrl(currentUserId, PublicFileUrl.of(avatarId));
 
+        this.eventBus.dispatch(new FileWasUploaded(file.toSnapshot(), null));
+
         return null;
     }
 
@@ -88,6 +96,7 @@ final public class UploadUserAvatarCommandHandler implements CommandHandlerInter
             var snapshot = previous.toSnapshot();
             this.storage.delete(snapshot.storageKey());
             this.repository.deleteById(snapshot.id());
+            this.eventBus.dispatch(new FileWasDeleted(snapshot, null));
         }
     }
 

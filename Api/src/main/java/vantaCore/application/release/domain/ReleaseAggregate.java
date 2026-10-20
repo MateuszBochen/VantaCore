@@ -4,6 +4,9 @@ import vantaCore.application.release.domain.vo.ReleaseId;
 import vantaCore.application.release.domain.vo.ReleaseStatus;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -65,6 +68,24 @@ public class ReleaseAggregate {
         Set<UUID> ticketIds
     ) {
         return new ReleaseAggregate(this.id, this.projectId, plannedReleaseDate, afterCarePeriod, status, versionNumber, name, ticketIds);
+    }
+
+    /** Which fields differ from `previous` - empty when an edit changed nothing. */
+    public List<String> changedSince(ReleaseAggregate previous) {
+        List<String> changed = new ArrayList<>();
+        addIfChanged(changed, "plannedReleaseDate", this.plannedReleaseDate, previous.plannedReleaseDate);
+        addIfChanged(changed, "afterCarePeriod", this.afterCarePeriod, previous.afterCarePeriod);
+        addIfChanged(changed, "status", this.status, previous.status);
+        addIfChanged(changed, "versionNumber", this.versionNumber, previous.versionNumber);
+        addIfChanged(changed, "name", this.name, previous.name);
+        addIfChanged(changed, "ticketIds", this.ticketIds, previous.ticketIds);
+        return changed;
+    }
+
+    private static void addIfChanged(List<String> changed, String field, Object current, Object previous) {
+        if (!Objects.equals(current, previous)) {
+            changed.add(field);
+        }
     }
 
     public ReleaseSnapshot toSnapshot() {

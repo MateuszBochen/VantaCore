@@ -7,6 +7,7 @@ import vantaCore.application.shared.application.event.envelope.ExternalEventMapp
 import vantaCore.application.shared.application.event.envelope.ExternalEventMapping;
 import vantaCore.application.subProject.domain.SubProjectAggregate;
 import vantaCore.application.subProject.domain.event.SubProjectDocumentationWasUpdated;
+import vantaCore.application.subProject.domain.event.SubProjectWasDeployed;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,7 +27,15 @@ public class SubProjectExternalEventMapper implements ExternalEventMapperInterfa
                     event.subProject().getSubProjectId().value(),
                     event.subProject().getProjectId().value()
                 ),
-                event -> EventPayload.ofSnapshot(snapshot(event.subProject())))
+                event -> EventPayload.ofSnapshot(snapshot(event.subProject()))),
+            ExternalEventMapping.of(SubProjectWasDeployed.class, "sub-project.deployed",
+                event -> new EventAggregate("sub-project", event.subProjectId(), event.projectId()),
+                event -> {
+                    Map<String, Object> data = new LinkedHashMap<>();
+                    data.put("versionId", event.versionId());
+                    data.put("name", event.name());
+                    return EventPayload.ofData(data);
+                })
         );
     }
 

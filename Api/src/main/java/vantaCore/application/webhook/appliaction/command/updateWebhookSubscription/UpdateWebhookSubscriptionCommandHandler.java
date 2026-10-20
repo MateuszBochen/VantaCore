@@ -1,6 +1,8 @@
 package vantaCore.application.webhook.appliaction.command.updateWebhookSubscription;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.webhook.domain.event.WebhookSubscriptionWasChanged;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.shared.application.command.CommandHandlerInterface;
 import vantaCore.application.shared.application.exception.WebhookSubscriptionNotFoundException;
 import vantaCore.application.webhook.appliaction.dto.UpdateWebhookSubscriptionRequest;
@@ -13,9 +15,11 @@ import vantaCore.application.webhook.domain.vo.WebhookSubscriptionId;
 final public class UpdateWebhookSubscriptionCommandHandler implements CommandHandlerInterface<UpdateWebhookSubscriptionCommand> {
 
     private final WebhookSubscriptionRepositoryInterface subscriptionRepository;
+    private final EventBusInterface eventBus;
 
-    public UpdateWebhookSubscriptionCommandHandler(WebhookSubscriptionRepositoryInterface subscriptionRepository) {
+    public UpdateWebhookSubscriptionCommandHandler(WebhookSubscriptionRepositoryInterface subscriptionRepository, EventBusInterface eventBus) {
         this.subscriptionRepository = subscriptionRepository;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -38,6 +42,20 @@ final public class UpdateWebhookSubscriptionCommandHandler implements CommandHan
 
         this.subscriptionRepository.save(subscription);
 
+        this.eventBus.dispatch(new WebhookSubscriptionWasChanged(
+            snapshot.id().value(), snapshot.projectId(), request.getEventTypes().stream().map(Enum::name).collect(java.util.stream.Collectors.toSet()),
+            snapshot.targetType().name(), hostOf(request.getTargetUrl()), request.getEnabled()
+        ));
+
         return null;
+    }
+
+    // Host only - the full URL can itself be the credential (Slack/Teams/Discord incoming webhooks).
+    private static String hostOf(String url) {
+        try {
+            return url == null ? null : java.net.URI.create(url).getHost();
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 }

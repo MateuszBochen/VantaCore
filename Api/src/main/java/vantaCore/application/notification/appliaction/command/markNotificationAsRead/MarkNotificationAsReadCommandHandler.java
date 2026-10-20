@@ -1,6 +1,8 @@
 package vantaCore.application.notification.appliaction.command.markNotificationAsRead;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.notification.domain.event.NotificationWasMarkedAsRead;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.notification.domain.NotificationAggregate;
 import vantaCore.application.notification.domain.repository.NotificationAggregateRepositoryInterface;
 import vantaCore.application.notification.domain.vo.NotificationId;
@@ -14,13 +16,16 @@ final public class MarkNotificationAsReadCommandHandler implements CommandHandle
 
     private final NotificationAggregateRepositoryInterface repository;
     private final CurrentUserProviderInterface currentUserProvider;
+    private final EventBusInterface eventBus;
 
     public MarkNotificationAsReadCommandHandler(
         NotificationAggregateRepositoryInterface repository,
-        CurrentUserProviderInterface currentUserProvider
+        CurrentUserProviderInterface currentUserProvider,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.currentUserProvider = currentUserProvider;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -37,6 +42,8 @@ final public class MarkNotificationAsReadCommandHandler implements CommandHandle
         }
 
         this.repository.save(notification.markAsRead());
+
+        this.eventBus.dispatch(new NotificationWasMarkedAsRead(id.value(), currentUserId.value()));
 
         return null;
     }

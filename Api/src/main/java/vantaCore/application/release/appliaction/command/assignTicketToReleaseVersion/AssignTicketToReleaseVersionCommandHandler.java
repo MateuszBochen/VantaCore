@@ -1,6 +1,8 @@
 package vantaCore.application.release.appliaction.command.assignTicketToReleaseVersion;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.release.domain.event.TicketWasAssignedToRelease;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.release.domain.ReleaseAggregate;
 import vantaCore.application.release.domain.ReleaseSnapshot;
 import vantaCore.application.release.domain.repository.ReleaseAggregateRepositoryInterface;
@@ -19,9 +21,14 @@ import java.util.Optional;
 final public class AssignTicketToReleaseVersionCommandHandler implements CommandHandlerInterface<AssignTicketToReleaseVersionCommand> {
 
     private final ReleaseAggregateRepositoryInterface repository;
+    private final EventBusInterface eventBus;
 
-    public AssignTicketToReleaseVersionCommandHandler(ReleaseAggregateRepositoryInterface repository) {
+    public AssignTicketToReleaseVersionCommandHandler(
+        ReleaseAggregateRepositoryInterface repository,
+        EventBusInterface eventBus
+    ) {
         this.repository = repository;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -35,7 +42,15 @@ final public class AssignTicketToReleaseVersionCommandHandler implements Command
             return null;
         }
 
+        if (nextRelease.get().ticketIds().contains(command.getTicketId())) {
+            return null;
+        }
+
         this.repository.addTicket(nextRelease.get().id(), command.getTicketId());
+
+        this.eventBus.dispatch(new TicketWasAssignedToRelease(
+            nextRelease.get().id().value(), command.getProjectId(), command.getTicketId()
+        ));
 
         return null;
     }

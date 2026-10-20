@@ -1,6 +1,9 @@
 package vantaCore.application.release.appliaction.command.upsertRelease;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.release.domain.event.ReleaseWasChanged;
+import vantaCore.application.release.domain.event.ReleaseWasCreated;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.project.domain.repository.ProjectAggregateRepositoryInterface;
 import vantaCore.application.project.domain.vo.ProjectId;
 import vantaCore.application.release.appliaction.dto.UpsertReleaseRequest;
@@ -20,6 +23,7 @@ import vantaCore.application.ticket.domain.repository.TicketAggregateRepositoryI
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -32,17 +36,20 @@ final public class UpsertReleaseCommandHandler implements CommandHandlerInterfac
     private final ProjectAggregateRepositoryInterface projectRepository;
     private final TicketAggregateRepositoryInterface ticketRepository;
     private final UpsertReleasePolicy upsertReleasePolicy;
+    private final EventBusInterface eventBus;
 
     public UpsertReleaseCommandHandler(
         ReleaseAggregateRepositoryInterface repository,
         ProjectAggregateRepositoryInterface projectRepository,
         TicketAggregateRepositoryInterface ticketRepository,
-        UpsertReleasePolicy upsertReleasePolicy
+        UpsertReleasePolicy upsertReleasePolicy,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.projectRepository = projectRepository;
         this.ticketRepository = ticketRepository;
         this.upsertReleasePolicy = upsertReleasePolicy;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -70,7 +77,9 @@ final public class UpsertReleaseCommandHandler implements CommandHandlerInterfac
 
         this.upsertReleasePolicy.check(new UpsertReleaseCheck(projectId, request.getVersionNumber(), releaseId)).assertAllowed();
 
-        ReleaseAggregate release = this.repository.findById(releaseId)
+        Optional<ReleaseAggregate> existing = this.repository.findById(releaseId);
+
+        ReleaseAggregate release = existing
             .map(current -> current.changeRelease(
                 request.getPlannedReleaseDate(),
                 afterCarePeriod,
@@ -91,6 +100,15 @@ final public class UpsertReleaseCommandHandler implements CommandHandlerInterfac
             ));
 
         this.repository.save(release);
+
+        if (existing.isEmpty()) {
+            this.eventBus.dispatch(new ReleaseWasCreated(release.toSnapshot()));
+        } else {
+            List<String> changedFields = release.changedSince(existing.get());
+            if (!changedFields.isEmpty()) {
+                this.eventBus.dispatch(new ReleaseWasChanged(release.toSnapshot(), existing.get().toSnapshot(), changedFields));
+            }
+        }
 
         return null;
     }

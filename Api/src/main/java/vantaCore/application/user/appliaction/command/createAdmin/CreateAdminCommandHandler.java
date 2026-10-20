@@ -1,6 +1,9 @@
 package vantaCore.application.user.appliaction.command.createAdmin;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.EventBusInterface;
+import vantaCore.application.role.domain.vo.RoleId;
+import vantaCore.application.user.domain.event.UserWasCreated;
 import vantaCore.application.role.domain.repository.RoleAggregateRepositoryInterface;
 import vantaCore.application.shared.application.command.CommandHandlerInterface;
 import vantaCore.application.user.appliaction.dto.CreateAdminRequest;
@@ -10,6 +13,7 @@ import vantaCore.application.user.domain.repository.UserAggregateRepositoryInter
 import vantaCore.application.user.domain.vo.*;
 
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Component
 final public class CreateAdminCommandHandler implements CommandHandlerInterface<CreateAdminCommand> {
@@ -17,15 +21,18 @@ final public class CreateAdminCommandHandler implements CommandHandlerInterface<
     private final CreateAdminPolicy createAdminPolicy;
     private final UserAggregateRepositoryInterface repository;
     private final RoleAggregateRepositoryInterface roleAggregateRepository;
+    private final EventBusInterface eventBus;
 
     public CreateAdminCommandHandler(
         CreateAdminPolicy  createAdminPolicy,
         UserAggregateRepositoryInterface repository,
-        RoleAggregateRepositoryInterface roleAggregateRepository
+        RoleAggregateRepositoryInterface roleAggregateRepository,
+        EventBusInterface eventBus
     ) {
         this.createAdminPolicy = createAdminPolicy;
         this.repository = repository;
         this.roleAggregateRepository = roleAggregateRepository;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -49,6 +56,15 @@ final public class CreateAdminCommandHandler implements CommandHandlerInterface<
         );
 
         repository.save(userAggregate);
+
+        this.eventBus.dispatch(new UserWasCreated(
+            userAggregate.getId().value(),
+            userEmail.value(),
+            userData.getFirstName(),
+            userData.getLastName(),
+            userAggregate.getRoleIds().stream().map(RoleId::value).collect(Collectors.toSet()),
+            true
+        ));
 
         return null;
     }

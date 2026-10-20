@@ -1,6 +1,8 @@
 package vantaCore.application.file.appliaction.command.uploadSubProjectAttachment;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.file.domain.event.FileWasUploaded;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.file.appliaction.dto.FileUploadPayload;
 import vantaCore.application.file.domain.FileAggregate;
 import vantaCore.application.file.domain.policy.FileUploadCheck;
@@ -31,6 +33,7 @@ final public class UploadSubProjectAttachmentCommandHandler implements CommandHa
     private final SubProjectRepositoryInterface subProjectRepository;
     private final FileUploadPolicy fileUploadPolicy;
     private final CurrentUserProviderInterface currentUserProvider;
+    private final EventBusInterface eventBus;
 
     public UploadSubProjectAttachmentCommandHandler(
         FileAggregateRepositoryInterface repository,
@@ -38,7 +41,8 @@ final public class UploadSubProjectAttachmentCommandHandler implements CommandHa
         ProjectAggregateRepositoryInterface projectRepository,
         SubProjectRepositoryInterface subProjectRepository,
         FileUploadPolicy fileUploadPolicy,
-        CurrentUserProviderInterface currentUserProvider
+        CurrentUserProviderInterface currentUserProvider,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.storage = storage;
@@ -46,6 +50,7 @@ final public class UploadSubProjectAttachmentCommandHandler implements CommandHa
         this.subProjectRepository = subProjectRepository;
         this.fileUploadPolicy = fileUploadPolicy;
         this.currentUserProvider = currentUserProvider;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -84,6 +89,8 @@ final public class UploadSubProjectAttachmentCommandHandler implements CommandHa
         );
 
         this.repository.save(file);
+
+        this.eventBus.dispatch(new FileWasUploaded(file.toSnapshot(), projectId.value()));
 
         return null;
     }

@@ -1,6 +1,8 @@
 package vantaCore.application.sprint.appliaction.command.updateSprintTicket;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.sprint.domain.event.SprintWasChanged;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.board.domain.BoardAggregate;
 import vantaCore.application.board.domain.repository.BoardAggregateRepositoryInterface;
 import vantaCore.application.board.domain.vo.BoardId;
@@ -23,6 +25,7 @@ import vantaCore.application.ticket.domain.repository.TicketAggregateRepositoryI
 import vantaCore.application.ticket.domain.vo.TicketId;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -40,6 +43,7 @@ final public class UpdateSprintTicketCommandHandler implements CommandHandlerInt
     private final UpsertSprintPolicy upsertSprintPolicy;
     private final SprintEstimateCalculator estimateCalculator;
     private final SprintBurndownRecorder burndownRecorder;
+    private final EventBusInterface eventBus;
 
     public UpdateSprintTicketCommandHandler(
         SprintAggregateRepositoryInterface repository,
@@ -47,7 +51,8 @@ final public class UpdateSprintTicketCommandHandler implements CommandHandlerInt
         TicketAggregateRepositoryInterface ticketRepository,
         UpsertSprintPolicy upsertSprintPolicy,
         SprintEstimateCalculator estimateCalculator,
-        SprintBurndownRecorder burndownRecorder
+        SprintBurndownRecorder burndownRecorder,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.boardRepository = boardRepository;
@@ -55,6 +60,7 @@ final public class UpdateSprintTicketCommandHandler implements CommandHandlerInt
         this.upsertSprintPolicy = upsertSprintPolicy;
         this.estimateCalculator = estimateCalculator;
         this.burndownRecorder = burndownRecorder;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -104,6 +110,11 @@ final public class UpdateSprintTicketCommandHandler implements CommandHandlerInt
 
         if (isActive) {
             this.burndownRecorder.recordToday(sprint);
+        }
+
+        List<String> changedFields = sprint.changedPlanningSince(existing);
+        if (!changedFields.isEmpty()) {
+            this.eventBus.dispatch(new SprintWasChanged(sprint.toSnapshot(), existingSnapshot, changedFields));
         }
 
         return null;

@@ -1,6 +1,8 @@
 package vantaCore.application.automationEngine.appliaction.command.upsertAutomationEngineRule;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.automationEngine.domain.event.AutomationRuleWasUpserted;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.automationEngine.appliaction.dto.ActionRequest;
 import vantaCore.application.automationEngine.appliaction.dto.ConditionRequest;
 import vantaCore.application.automationEngine.appliaction.dto.TriggerRequest;
@@ -29,15 +31,18 @@ final public class UpsertAutomationEngineRuleCommandHandler implements CommandHa
     private final AutomationEngineRuleRepositoryInterface repository;
     private final ProjectAggregateRepositoryInterface projectRepository;
     private final UpsertAutomationEngineRulePolicy upsertAutomationEngineRulePolicy;
+    private final EventBusInterface eventBus;
 
     public UpsertAutomationEngineRuleCommandHandler(
         AutomationEngineRuleRepositoryInterface repository,
         ProjectAggregateRepositoryInterface projectRepository,
-        UpsertAutomationEngineRulePolicy upsertAutomationEngineRulePolicy
+        UpsertAutomationEngineRulePolicy upsertAutomationEngineRulePolicy,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.projectRepository = projectRepository;
         this.upsertAutomationEngineRulePolicy = upsertAutomationEngineRulePolicy;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -65,6 +70,8 @@ final public class UpsertAutomationEngineRuleCommandHandler implements CommandHa
         this.upsertAutomationEngineRulePolicy.check(new UpsertAutomationEngineRuleCheck(rule, project)).assertAllowed();
 
         this.repository.save(rule);
+
+        this.eventBus.dispatch(new AutomationRuleWasUpserted(rule.toSnapshot(), existing.isEmpty()));
 
         return null;
     }

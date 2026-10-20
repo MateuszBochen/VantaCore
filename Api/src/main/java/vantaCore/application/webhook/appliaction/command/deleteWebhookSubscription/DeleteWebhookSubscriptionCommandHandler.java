@@ -1,6 +1,8 @@
 package vantaCore.application.webhook.appliaction.command.deleteWebhookSubscription;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.webhook.domain.event.WebhookSubscriptionWasDeleted;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.shared.application.command.CommandHandlerInterface;
 import vantaCore.application.shared.application.exception.WebhookSubscriptionNotFoundException;
 import vantaCore.application.webhook.domain.WebhookSubscriptionSnapshot;
@@ -11,9 +13,11 @@ import vantaCore.application.webhook.domain.vo.WebhookSubscriptionId;
 final public class DeleteWebhookSubscriptionCommandHandler implements CommandHandlerInterface<DeleteWebhookSubscriptionCommand> {
 
     private final WebhookSubscriptionRepositoryInterface subscriptionRepository;
+    private final EventBusInterface eventBus;
 
-    public DeleteWebhookSubscriptionCommandHandler(WebhookSubscriptionRepositoryInterface subscriptionRepository) {
+    public DeleteWebhookSubscriptionCommandHandler(WebhookSubscriptionRepositoryInterface subscriptionRepository, EventBusInterface eventBus) {
         this.subscriptionRepository = subscriptionRepository;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -28,6 +32,8 @@ final public class DeleteWebhookSubscriptionCommandHandler implements CommandHan
         }
 
         this.subscriptionRepository.deleteById(subscriptionId);
+
+        this.eventBus.dispatch(new WebhookSubscriptionWasDeleted(subscriptionId.value(), subscription.projectId()));
 
         return null;
     }

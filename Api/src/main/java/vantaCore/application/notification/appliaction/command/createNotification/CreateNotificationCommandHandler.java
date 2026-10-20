@@ -1,6 +1,8 @@
 package vantaCore.application.notification.appliaction.command.createNotification;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.notification.domain.event.NotificationWasCreated;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.notification.appliaction.query.listNotifications.NotificationResult;
 import vantaCore.application.notification.appliaction.service.NotificationPreferenceResolver;
 import vantaCore.application.notification.domain.NotificationAggregate;
@@ -29,15 +31,18 @@ final public class CreateNotificationCommandHandler implements CommandHandlerInt
     private final NotificationAggregateRepositoryInterface repository;
     private final RealtimeNotifierInterface realtimeNotifier;
     private final NotificationPreferenceResolver preferenceResolver;
+    private final EventBusInterface eventBus;
 
     public CreateNotificationCommandHandler(
         NotificationAggregateRepositoryInterface repository,
         RealtimeNotifierInterface realtimeNotifier,
-        NotificationPreferenceResolver preferenceResolver
+        NotificationPreferenceResolver preferenceResolver,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.realtimeNotifier = realtimeNotifier;
         this.preferenceResolver = preferenceResolver;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -62,6 +67,10 @@ final public class CreateNotificationCommandHandler implements CommandHandlerInt
         );
 
         this.repository.save(notification);
+
+        this.eventBus.dispatch(new NotificationWasCreated(
+            notification.getId().value(), command.getUserId(), projectId, command.getType(), mode == NotificationMode.DIGEST
+        ));
 
         if (mode == NotificationMode.REALTIME) {
             NotificationResult result = new NotificationResult(

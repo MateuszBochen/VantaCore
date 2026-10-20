@@ -1,6 +1,8 @@
 package vantaCore.application.webhook.appliaction.query.createWebhookSubscription;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.webhook.domain.event.WebhookSubscriptionWasCreated;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.project.domain.repository.ProjectAggregateRepositoryInterface;
 import vantaCore.application.project.domain.vo.ProjectId;
 import vantaCore.application.shared.application.exception.ProjectNotFoundException;
@@ -25,17 +27,20 @@ final public class CreateWebhookSubscriptionQueryHandler
     private final WebhookSubscriptionRepositoryInterface subscriptionRepository;
     private final CurrentUserProviderInterface currentUserProvider;
     private final SecretGenerator secretGenerator;
+    private final EventBusInterface eventBus;
 
     public CreateWebhookSubscriptionQueryHandler(
         ProjectAggregateRepositoryInterface projectRepository,
         WebhookSubscriptionRepositoryInterface subscriptionRepository,
         CurrentUserProviderInterface currentUserProvider,
-        SecretGenerator secretGenerator
+        SecretGenerator secretGenerator,
+        EventBusInterface eventBus
     ) {
         this.projectRepository = projectRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.currentUserProvider = currentUserProvider;
         this.secretGenerator = secretGenerator;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -65,10 +70,24 @@ final public class CreateWebhookSubscriptionQueryHandler
 
         this.subscriptionRepository.save(subscription);
 
+        this.eventBus.dispatch(new WebhookSubscriptionWasCreated(
+            subscriptionId.value(), projectId.value(), request.getEventTypes().stream().map(Enum::name).collect(java.util.stream.Collectors.toSet()),
+            request.getTargetType().name(), hostOf(request.getTargetUrl()), true
+        ));
+
         WebhookSubscriptionResult result = new WebhookSubscriptionResult(
             subscriptionId.value(), request.getEventTypes(), request.getTargetType(), request.getTargetUrl(), true, secret
         );
 
         return Item.fromPayload(subscriptionId.toString(), result);
+    }
+
+    // Host only - the full URL can itself be the credential (Slack/Teams/Discord incoming webhooks).
+    private static String hostOf(String url) {
+        try {
+            return url == null ? null : java.net.URI.create(url).getHost();
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 }

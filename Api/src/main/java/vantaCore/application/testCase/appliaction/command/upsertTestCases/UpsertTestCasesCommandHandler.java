@@ -1,6 +1,9 @@
 package vantaCore.application.testCase.appliaction.command.upsertTestCases;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.testCase.domain.TestCaseSnapshot;
+import vantaCore.application.testCase.domain.event.TestCasesWereChanged;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.project.domain.repository.ProjectAggregateRepositoryInterface;
 import vantaCore.application.project.domain.vo.ProjectId;
 import vantaCore.application.shared.application.command.CommandHandlerInterface;
@@ -18,6 +21,7 @@ import vantaCore.application.ticket.domain.vo.TicketId;
 import vantaCore.application.user.domain.vo.UserId;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -35,17 +39,20 @@ final public class UpsertTestCasesCommandHandler implements CommandHandlerInterf
     private final TicketAggregateRepositoryInterface ticketRepository;
     private final TestCaseAggregateRepositoryInterface repository;
     private final CurrentUserProviderInterface currentUserProvider;
+    private final EventBusInterface eventBus;
 
     public UpsertTestCasesCommandHandler(
         ProjectAggregateRepositoryInterface projectRepository,
         TicketAggregateRepositoryInterface ticketRepository,
         TestCaseAggregateRepositoryInterface repository,
-        CurrentUserProviderInterface currentUserProvider
+        CurrentUserProviderInterface currentUserProvider,
+        EventBusInterface eventBus
     ) {
         this.projectRepository = projectRepository;
         this.ticketRepository = ticketRepository;
         this.repository = repository;
         this.currentUserProvider = currentUserProvider;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -69,14 +76,20 @@ final public class UpsertTestCasesCommandHandler implements CommandHandlerInterf
             incomingIds.add(item.getId());
         }
 
+        Set<UUID> deletedIds = new HashSet<>();
         for (UUID existingId : existingById.keySet()) {
             if (!incomingIds.contains(existingId)) {
                 this.repository.deleteById(new TestCaseId(existingId));
+                deletedIds.add(existingId);
             }
         }
 
         UserId currentUserId = this.currentUserProvider.getCurrentUserId();
         Instant now = Instant.now();
+
+        Set<UUID> createdIds = new HashSet<>();
+        Set<UUID> changedIds = new HashSet<>();
+        List<TestCaseSnapshot> saved = new ArrayList<>();
 
         for (TestCaseItemRequest item : items) {
             TestCaseStatus status = TestCaseStatus.fromWireValue(item.getStatus());
@@ -96,6 +109,20 @@ final public class UpsertTestCasesCommandHandler implements CommandHandlerInterf
                 );
 
             this.repository.save(testCase);
+
+            TestCaseSnapshot snapshot = testCase.toSnapshot();
+            saved.add(snapshot);
+            if (existing == null) {
+                createdIds.add(item.getId());
+            } else if (!existing.toSnapshot().equals(snapshot)) {
+                changedIds.add(item.getId());
+            }
+        }
+
+        if (!createdIds.isEmpty() || !changedIds.isEmpty() || !deletedIds.isEmpty()) {
+            this.eventBus.dispatch(new TestCasesWereChanged(
+                projectId.value(), ticketId.value(), saved, createdIds, changedIds, deletedIds
+            ));
         }
 
         return null;

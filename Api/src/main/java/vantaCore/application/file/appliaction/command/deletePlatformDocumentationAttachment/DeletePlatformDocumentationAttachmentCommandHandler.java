@@ -1,6 +1,8 @@
 package vantaCore.application.file.appliaction.command.deletePlatformDocumentationAttachment;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.file.domain.event.FileWasDeleted;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.file.domain.FileAggregate;
 import vantaCore.application.file.domain.repository.FileAggregateRepositoryInterface;
 import vantaCore.application.file.domain.storage.FileStorageInterface;
@@ -18,15 +20,18 @@ final public class DeletePlatformDocumentationAttachmentCommandHandler implement
     private final FileAggregateRepositoryInterface repository;
     private final FileStorageInterface storage;
     private final ProjectAggregateRepositoryInterface projectRepository;
+    private final EventBusInterface eventBus;
 
     public DeletePlatformDocumentationAttachmentCommandHandler(
         FileAggregateRepositoryInterface repository,
         FileStorageInterface storage,
-        ProjectAggregateRepositoryInterface projectRepository
+        ProjectAggregateRepositoryInterface projectRepository,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.storage = storage;
         this.projectRepository = projectRepository;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -45,6 +50,8 @@ final public class DeletePlatformDocumentationAttachmentCommandHandler implement
 
         this.storage.delete(snapshot.storageKey());
         this.repository.deleteById(attachmentId);
+
+        this.eventBus.dispatch(new FileWasDeleted(snapshot, projectId.value()));
 
         return null;
     }

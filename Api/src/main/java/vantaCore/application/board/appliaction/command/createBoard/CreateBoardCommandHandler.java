@@ -1,6 +1,8 @@
 package vantaCore.application.board.appliaction.command.createBoard;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.board.domain.event.BoardWasCreated;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.board.appliaction.dto.BoardRequestConverter;
 import vantaCore.application.board.appliaction.dto.CreateBoardRequest;
 import vantaCore.application.board.domain.BoardAggregate;
@@ -20,15 +22,18 @@ final public class CreateBoardCommandHandler implements CommandHandlerInterface<
     private final BoardAggregateRepositoryInterface repository;
     private final ProjectAggregateRepositoryInterface projectRepository;
     private final CreateBoardPolicy createBoardPolicy;
+    private final EventBusInterface eventBus;
 
     public CreateBoardCommandHandler(
         BoardAggregateRepositoryInterface repository,
         ProjectAggregateRepositoryInterface projectRepository,
-        CreateBoardPolicy createBoardPolicy
+        CreateBoardPolicy createBoardPolicy,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.projectRepository = projectRepository;
         this.createBoardPolicy = createBoardPolicy;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -54,6 +59,8 @@ final public class CreateBoardCommandHandler implements CommandHandlerInterface<
         );
 
         this.repository.save(board);
+
+        this.eventBus.dispatch(new BoardWasCreated(board.toSnapshot()));
 
         return null;
     }

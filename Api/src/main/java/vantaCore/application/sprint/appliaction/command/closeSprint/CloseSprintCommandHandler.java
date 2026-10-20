@@ -1,6 +1,8 @@
 package vantaCore.application.sprint.appliaction.command.closeSprint;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.sprint.domain.event.SprintWasClosed;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.shared.application.command.CommandHandlerInterface;
 import vantaCore.application.shared.application.exception.SprintNotFoundException;
 import vantaCore.application.shared.application.security.CurrentUserProviderInterface;
@@ -30,19 +32,22 @@ final public class CloseSprintCommandHandler implements CommandHandlerInterface<
     private final CloseSprintPolicy closeSprintPolicy;
     private final CurrentUserProviderInterface currentUserProvider;
     private final SprintEstimateCalculator estimateCalculator;
+    private final EventBusInterface eventBus;
 
     public CloseSprintCommandHandler(
         SprintAggregateRepositoryInterface repository,
         TicketAggregateRepositoryInterface ticketRepository,
         CloseSprintPolicy closeSprintPolicy,
         CurrentUserProviderInterface currentUserProvider,
-        SprintEstimateCalculator estimateCalculator
+        SprintEstimateCalculator estimateCalculator,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.ticketRepository = ticketRepository;
         this.closeSprintPolicy = closeSprintPolicy;
         this.currentUserProvider = currentUserProvider;
         this.estimateCalculator = estimateCalculator;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -72,6 +77,8 @@ final public class CloseSprintCommandHandler implements CommandHandlerInterface<
         );
 
         this.repository.save(closed);
+
+        this.eventBus.dispatch(new SprintWasClosed(closed.toSnapshot()));
 
         return null;
     }

@@ -1,5 +1,6 @@
 package vantaCore.application.worklog.appliaction.command.startWorklog;
 
+import vantaCore.application.shared.domain.event.NoDomainEvent;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import vantaCore.application.shared.domain.accessControl.RequiresResource;
@@ -9,6 +10,7 @@ import vantaCore.application.worklog.appliaction.dto.StartWorklogRequest;
 import java.util.UUID;
 
 @RequiresResource(Resource.WORKLOG_START)
+@NoDomainEvent(reason = "Stores nothing - only pushes a realtime 'timer started' message to the user's own other sessions")
 final public class StartWorklogCommand {
 
     @NotNull

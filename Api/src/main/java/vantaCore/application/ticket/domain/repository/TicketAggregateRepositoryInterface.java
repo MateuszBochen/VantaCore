@@ -102,6 +102,13 @@ public interface TicketAggregateRepositoryInterface {
 
     void clearDoneAtForStatuses(UUID projectId, Set<UUID> statusIds);
 
+    /** How many of the project's tickets sit in each (issue type, status) pair - lets a project
+     settings save check it doesn't strand tickets on an issue type/status it removes. */
+    List<IssueTypeStatusUsage> countByProjectIdGroupedByIssueTypeAndStatus(UUID projectId);
+
+    record IssueTypeStatusUsage(UUID issueTypeId, UUID statusId, long count) {
+    }
+
     record TicketRollup(int timeSpent, int timeSpentAll, double estimateAll, Integer progress) {
     }
 

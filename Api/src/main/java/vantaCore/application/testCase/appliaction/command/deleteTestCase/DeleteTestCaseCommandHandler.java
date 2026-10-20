@@ -1,6 +1,8 @@
 package vantaCore.application.testCase.appliaction.command.deleteTestCase;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.testCase.domain.event.TestCaseWasDeleted;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.project.domain.repository.ProjectAggregateRepositoryInterface;
 import vantaCore.application.project.domain.vo.ProjectId;
 import vantaCore.application.shared.application.command.CommandHandlerInterface;
@@ -19,15 +21,18 @@ final public class DeleteTestCaseCommandHandler implements CommandHandlerInterfa
     private final ProjectAggregateRepositoryInterface projectRepository;
     private final TicketAggregateRepositoryInterface ticketRepository;
     private final TestCaseAggregateRepositoryInterface repository;
+    private final EventBusInterface eventBus;
 
     public DeleteTestCaseCommandHandler(
         ProjectAggregateRepositoryInterface projectRepository,
         TicketAggregateRepositoryInterface ticketRepository,
-        TestCaseAggregateRepositoryInterface repository
+        TestCaseAggregateRepositoryInterface repository,
+        EventBusInterface eventBus
     ) {
         this.projectRepository = projectRepository;
         this.ticketRepository = ticketRepository;
         this.repository = repository;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -47,6 +52,8 @@ final public class DeleteTestCaseCommandHandler implements CommandHandlerInterfa
         }
 
         this.repository.deleteById(testCaseId);
+
+        this.eventBus.dispatch(new TestCaseWasDeleted(projectId.value(), ticketId.value(), testCaseId.value()));
 
         return null;
     }

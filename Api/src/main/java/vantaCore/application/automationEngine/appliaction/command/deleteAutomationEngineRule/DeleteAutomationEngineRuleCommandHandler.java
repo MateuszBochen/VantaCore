@@ -1,6 +1,8 @@
 package vantaCore.application.automationEngine.appliaction.command.deleteAutomationEngineRule;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.automationEngine.domain.event.AutomationRuleWasDeleted;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.automationEngine.domain.AutomationEngineRuleAggregate;
 import vantaCore.application.automationEngine.domain.repository.AutomationEngineRuleRepositoryInterface;
 import vantaCore.application.automationEngine.domain.vo.AutomationEngineRuleId;
@@ -15,13 +17,16 @@ final public class DeleteAutomationEngineRuleCommandHandler implements CommandHa
 
     private final ProjectAggregateRepositoryInterface projectRepository;
     private final AutomationEngineRuleRepositoryInterface repository;
+    private final EventBusInterface eventBus;
 
     public DeleteAutomationEngineRuleCommandHandler(
         ProjectAggregateRepositoryInterface projectRepository,
-        AutomationEngineRuleRepositoryInterface repository
+        AutomationEngineRuleRepositoryInterface repository,
+        EventBusInterface eventBus
     ) {
         this.projectRepository = projectRepository;
         this.repository = repository;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -41,6 +46,8 @@ final public class DeleteAutomationEngineRuleCommandHandler implements CommandHa
         }
 
         this.repository.deleteById(ruleId);
+
+        this.eventBus.dispatch(new AutomationRuleWasDeleted(ruleId.value(), projectId.value(), existing.toSnapshot().name()));
 
         return null;
     }

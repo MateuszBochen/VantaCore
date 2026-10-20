@@ -1,6 +1,8 @@
 package vantaCore.application.sprint.appliaction.command.startSprint;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.sprint.domain.event.SprintWasStarted;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.shared.application.command.CommandHandlerInterface;
 import vantaCore.application.shared.application.exception.SprintNotFoundException;
 import vantaCore.application.shared.application.security.CurrentUserProviderInterface;
@@ -26,19 +28,22 @@ final public class StartSprintCommandHandler implements CommandHandlerInterface<
     private final CurrentUserProviderInterface currentUserProvider;
     private final SprintEstimateCalculator estimateCalculator;
     private final SprintBurndownRecorder burndownRecorder;
+    private final EventBusInterface eventBus;
 
     public StartSprintCommandHandler(
         SprintAggregateRepositoryInterface repository,
         StartSprintPolicy startSprintPolicy,
         CurrentUserProviderInterface currentUserProvider,
         SprintEstimateCalculator estimateCalculator,
-        SprintBurndownRecorder burndownRecorder
+        SprintBurndownRecorder burndownRecorder,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.startSprintPolicy = startSprintPolicy;
         this.currentUserProvider = currentUserProvider;
         this.estimateCalculator = estimateCalculator;
         this.burndownRecorder = burndownRecorder;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -71,6 +76,8 @@ final public class StartSprintCommandHandler implements CommandHandlerInterface<
         // Day-1 burndown point immediately, rather than waiting for tonight's cron - matters for a
         // sprint that starts and closes within the same day.
         this.burndownRecorder.recordToday(started);
+
+        this.eventBus.dispatch(new SprintWasStarted(started.toSnapshot()));
 
         return null;
     }

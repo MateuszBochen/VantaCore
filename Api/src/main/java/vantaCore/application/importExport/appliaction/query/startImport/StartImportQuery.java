@@ -1,5 +1,6 @@
 package vantaCore.application.importExport.appliaction.query.startImport;
 
+import vantaCore.application.shared.domain.event.StateChanging;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import vantaCore.application.importExport.domain.mapping.FieldMapping;
@@ -16,6 +17,7 @@ import java.util.UUID;
 // while JIRA/AZURE_DEVOPS arrives as one JSON body (StartImportJsonRequest, auto-bound) - both
 // branches converge into these same already-normalized fields at the controller boundary instead.
 @RequiresResource(Resource.IMPORT_MANAGE)
+@StateChanging
 final public class StartImportQuery {
 
     @NotNull

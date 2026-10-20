@@ -1,6 +1,8 @@
 package vantaCore.application.notification.appliaction.command.upsertNotificationPreference;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.notification.domain.event.NotificationPreferenceWasChanged;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.notification.appliaction.dto.NotificationPreferenceRequest;
 import vantaCore.application.notification.domain.NotificationPreferenceAggregate;
 import vantaCore.application.notification.domain.repository.NotificationPreferenceRepositoryInterface;
@@ -20,15 +22,18 @@ final public class UpsertNotificationPreferenceCommandHandler implements Command
     private final NotificationPreferenceRepositoryInterface repository;
     private final ProjectAggregateRepositoryInterface projectRepository;
     private final CurrentUserProviderInterface currentUserProvider;
+    private final EventBusInterface eventBus;
 
     public UpsertNotificationPreferenceCommandHandler(
         NotificationPreferenceRepositoryInterface repository,
         ProjectAggregateRepositoryInterface projectRepository,
-        CurrentUserProviderInterface currentUserProvider
+        CurrentUserProviderInterface currentUserProvider,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.projectRepository = projectRepository;
         this.currentUserProvider = currentUserProvider;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -58,6 +63,13 @@ final public class UpsertNotificationPreferenceCommandHandler implements Command
         );
 
         this.repository.save(preference);
+
+        this.eventBus.dispatch(new NotificationPreferenceWasChanged(
+            userId,
+            request.getProjectId(),
+            request.getEventType() != null ? request.getEventType().name() : null,
+            request.getMode() != null ? request.getMode().name() : null
+        ));
 
         return null;
     }

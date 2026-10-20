@@ -1,6 +1,8 @@
 package vantaCore.application.webhook.appliaction.query.regenerateWebhookSecret;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.webhook.domain.event.WebhookSecretWasRegenerated;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.shared.application.dto.Notification;
 import vantaCore.application.shared.application.exception.UnprocessableEntityException;
 import vantaCore.application.shared.application.exception.WebhookSubscriptionNotFoundException;
@@ -21,13 +23,16 @@ final public class RegenerateWebhookSecretQueryHandler
 
     private final WebhookSubscriptionRepositoryInterface subscriptionRepository;
     private final SecretGenerator secretGenerator;
+    private final EventBusInterface eventBus;
 
     public RegenerateWebhookSecretQueryHandler(
         WebhookSubscriptionRepositoryInterface subscriptionRepository,
-        SecretGenerator secretGenerator
+        SecretGenerator secretGenerator,
+        EventBusInterface eventBus
     ) {
         this.subscriptionRepository = subscriptionRepository;
         this.secretGenerator = secretGenerator;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -57,6 +62,8 @@ final public class RegenerateWebhookSecretQueryHandler
         ).regenerateSecret(newSecret);
 
         this.subscriptionRepository.save(subscription);
+
+        this.eventBus.dispatch(new WebhookSecretWasRegenerated(subscriptionId.value(), snapshot.projectId()));
 
         return Item.fromPayload(subscriptionId.toString(), new WebhookSecretResult(newSecret));
     }

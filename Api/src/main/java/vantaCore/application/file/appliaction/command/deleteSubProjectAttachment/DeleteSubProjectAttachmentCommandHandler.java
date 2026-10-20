@@ -1,6 +1,8 @@
 package vantaCore.application.file.appliaction.command.deleteSubProjectAttachment;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.file.domain.event.FileWasDeleted;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.file.domain.FileAggregate;
 import vantaCore.application.file.domain.repository.FileAggregateRepositoryInterface;
 import vantaCore.application.file.domain.storage.FileStorageInterface;
@@ -22,17 +24,20 @@ final public class DeleteSubProjectAttachmentCommandHandler implements CommandHa
     private final FileStorageInterface storage;
     private final ProjectAggregateRepositoryInterface projectRepository;
     private final SubProjectRepositoryInterface subProjectRepository;
+    private final EventBusInterface eventBus;
 
     public DeleteSubProjectAttachmentCommandHandler(
         FileAggregateRepositoryInterface repository,
         FileStorageInterface storage,
         ProjectAggregateRepositoryInterface projectRepository,
-        SubProjectRepositoryInterface subProjectRepository
+        SubProjectRepositoryInterface subProjectRepository,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.storage = storage;
         this.projectRepository = projectRepository;
         this.subProjectRepository = subProjectRepository;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -54,6 +59,8 @@ final public class DeleteSubProjectAttachmentCommandHandler implements CommandHa
 
         this.storage.delete(snapshot.storageKey());
         this.repository.deleteById(attachmentId);
+
+        this.eventBus.dispatch(new FileWasDeleted(snapshot, projectId.value()));
 
         return null;
     }

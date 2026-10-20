@@ -1,6 +1,8 @@
 package vantaCore.application.user.appliaction.command.assignRoles;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.EventBusInterface;
+import vantaCore.application.user.domain.event.UserRolesWereChanged;
 import vantaCore.application.role.domain.RoleAggregate;
 import vantaCore.application.role.domain.repository.RoleAggregateRepositoryInterface;
 import vantaCore.application.role.domain.vo.RoleId;
@@ -20,13 +22,16 @@ final public class AssignRolesToUserCommandHandler implements CommandHandlerInte
 
     private final UserAggregateRepositoryInterface repository;
     private final RoleAggregateRepositoryInterface roleAggregateRepository;
+    private final EventBusInterface eventBus;
 
     public AssignRolesToUserCommandHandler(
         UserAggregateRepositoryInterface repository,
-        RoleAggregateRepositoryInterface roleAggregateRepository
+        RoleAggregateRepositoryInterface roleAggregateRepository,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.roleAggregateRepository = roleAggregateRepository;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -48,6 +53,14 @@ final public class AssignRolesToUserCommandHandler implements CommandHandlerInte
         );
 
         this.repository.save(user);
+
+        if (!roleIds.equals(existing.getRoleIds())) {
+            this.eventBus.dispatch(new UserRolesWereChanged(
+                existing.getId().value(),
+                roleIds.stream().map(RoleId::value).collect(Collectors.toSet()),
+                existing.getRoleIds().stream().map(RoleId::value).collect(Collectors.toSet())
+            ));
+        }
 
         return null;
     }

@@ -63,6 +63,19 @@ const restoreBodyUserSelect = (): void => {
   document.body.style.userSelect = '';
 };
 
+// Every currently open Popup, in open order - Escape only closes the last
+// (topmost) one, so a popup opened from inside another (e.g. a ticket
+// popup's Children step) doesn't take its parent down with it.
+const openPopupStack: symbol[] = [];
+
+// Only a pointerdown on the page itself (inside the app's #root) counts as
+// "outside". Everything portaled straight into document.body - this Popup,
+// a nested Popup, dropdowns/selects/calendars opened from the popup's
+// content, image lightboxes, toasts - is not page content, so interacting
+// with it must not close the popup.
+const isPageTarget = (target: EventTarget | null): boolean =>
+  target instanceof Node && (document.getElementById('root')?.contains(target) ?? false);
+
 type PersistedGeometry = {x: number; y: number; width: number; height: number};
 
 const readPersistedGeometry = (storageKey: string): PersistedGeometry | null => {
@@ -98,9 +111,8 @@ const writePersistedGeometry = (storageKey: string, geometry: PersistedGeometry)
   }
 };
 
-// A floating, draggable, resizable window - not a modal (no backdrop, no
-// click-outside-to-close: "moveable" implies the user may want to keep it
-// open while interacting with the rest of the page, like a real window).
+// A floating, draggable, resizable window - not a modal (no backdrop), but
+// it closes on Escape or a click on the page underneath it.
 // Open/closed state is imperative (ref.current.open()/close()/toggle()),
 // not a controlled `open` prop - mount this once and drive it via ref.
 // Rendered through a portal so it's never clipped by an ancestor's
@@ -152,14 +164,29 @@ const Popup = forwardRef<PopupHandle, PopupProps>(
         return;
       }
 
+      const token = Symbol('popup');
+      openPopupStack.push(token);
+
       const handleKeyDown = (event: KeyboardEvent) => {
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && !event.defaultPrevented && openPopupStack[openPopupStack.length - 1] === token) {
+          handleClose();
+        }
+      };
+
+      const handlePointerDown = (event: PointerEvent) => {
+        if (isPageTarget(event.target)) {
           handleClose();
         }
       };
 
       window.addEventListener('keydown', handleKeyDown);
-      return () => window.removeEventListener('keydown', handleKeyDown);
+      window.addEventListener('pointerdown', handlePointerDown);
+
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown);
+        window.removeEventListener('pointerdown', handlePointerDown);
+        openPopupStack.splice(openPopupStack.indexOf(token), 1);
+      };
     }, [isOpen, handleClose]);
 
     useEffect(() => {
