@@ -1,6 +1,8 @@
 package vantaCore.ui.http.rest.controller.file;
 
 import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -12,6 +14,7 @@ import vantaCore.application.file.appliaction.FileContentLoader;
 import vantaCore.application.file.appliaction.PublicFileUrl;
 import vantaCore.application.file.domain.vo.FileId;
 import vantaCore.application.file.domain.vo.FileOwnerType;
+import vantaCore.application.file.domain.vo.InlineImageContentType;
 import vantaCore.application.shared.application.exception.StoredFileNotFoundException;
 
 import java.util.UUID;
@@ -41,10 +44,23 @@ final public class PublicFileController {
             throw new StoredFileNotFoundException();
         }
 
-        return ResponseEntity.ok()
-            .contentType(contentTypeOf(loaded.file().contentType()))
+        // Only allowlisted raster types are served inline; anything else (e.g. an SVG stored before
+        // the upload allowlist existed) is forced to a download. The CSP sandbox additionally keeps
+        // any response from running script in our origin if opened directly.
+        String contentType = loaded.file().contentType();
+        boolean inline = InlineImageContentType.isAllowed(contentType);
+
+        ResponseEntity.BodyBuilder response = ResponseEntity.ok()
+            .contentType(inline ? contentTypeOf(contentType) : MediaType.APPLICATION_OCTET_STREAM)
             .contentLength(loaded.file().sizeBytes())
-            .body(new InputStreamResource(loaded.content()));
+            .header("X-Content-Type-Options", "nosniff")
+            .header("Content-Security-Policy", "sandbox; default-src 'none'");
+
+        if (!inline) {
+            response.header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().build().toString());
+        }
+
+        return response.body(new InputStreamResource(loaded.content()));
     }
 
     private MediaType contentTypeOf(String contentType) {

@@ -2,6 +2,7 @@ package vantaCore.application.file.domain.policy;
 
 import org.springframework.stereotype.Component;
 import vantaCore.application.file.domain.vo.FileOwnerType;
+import vantaCore.application.file.domain.vo.InlineImageContentType;
 import vantaCore.application.shared.application.dto.Notification;
 import vantaCore.application.shared.application.dto.NotificationCollection;
 import vantaCore.application.shared.domain.policy.PolicyInterface;
@@ -17,10 +18,10 @@ final public class FileUploadPolicy implements PolicyInterface<FileUploadCheck> 
         NotificationCollection notifications = new NotificationCollection();
         boolean isImageOwner = isImageOwner(value.ownerType());
 
-        if (isImageOwner && (value.contentType() == null || !value.contentType().startsWith("image/"))) {
+        if (isImageOwner && !InlineImageContentType.isAllowed(value.contentType())) {
             notifications.append(new Notification(
                 "file-must-be-image",
-                "Only image files are allowed here",
+                "Only PNG, JPEG, GIF, WebP or AVIF images are allowed here",
                 true
             ));
         }
