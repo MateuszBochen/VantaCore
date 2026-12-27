@@ -151,6 +151,45 @@ git pull
 docker compose -f docker-compose.staging.yml --env-file .env.production up -d
 ```
 
+## Event streaming (RabbitMQ) — beta
+
+Every change in VantaCore — tickets, comments, sprints, releases, project settings, users and more —
+is a domain event. With messaging enabled, VantaCore publishes them to RabbitMQ so other services
+(e.g. a mirror to Azure DevOps or Jira, analytics, chat notifications) can react without touching
+VantaCore's code or database.
+
+- **Reliable:** events go through a transactional outbox — written in the same database transaction
+  as the change, then relayed to the broker. A broker outage never loses an event; delivery resumes
+  when it's back (at-least-once — deduplicate by `eventId`).
+- **Topology:** one durable topic exchange, `vantacore.events`. Routing key = event type, e.g.
+  `ticket.status-changed`, `sprint.started`. VantaCore declares no queues — each consumer binds its
+  own (`ticket.#`, `*.deleted`, `#`, ...).
+- **Payload:** a versioned JSON envelope with the aggregate's state after the change, who did it, and
+  correlation ids. Full list of event types and payloads: [Api/docs/events.md](Api/docs/events.md).
+
+**Local development:**
+
+```bash
+MESSAGING_ENABLED=true docker compose -f .deploy/docker/docker-compose.yml --profile messaging up -d
+```
+
+RabbitMQ management UI: http://localhost:15672 (`vantacore` / `vantacore`).
+
+**Staging / production:** set in your env file and start with `--profile messaging`:
+
+| Variable | Default | Description |
+|---|---|---|
+| `MESSAGING_ENABLED` | `false` | Turn event publishing on |
+| `RABBITMQ_HOST` / `RABBITMQ_PORT` | `rabbitmq` / `5672` | Broker address (the compose service by default) |
+| `RABBITMQ_USERNAME` / `RABBITMQ_PASSWORD` | `vantacore` / — | Broker credentials — set a real password |
+| `RABBITMQ_VHOST` | `/` | Virtual host |
+| `MESSAGING_EXCHANGE` | `vantacore.events` | Exchange name |
+| `MESSAGING_OUTBOX_RETENTION` | `P7D` | How long published events stay in the outbox table |
+
+> Event payloads contain personal data (names, e-mails, ticket content). Restrict who can connect to
+> the broker and use TLS when it isn't on a private network. Secrets (passwords, tokens, webhook
+> secrets) are never included.
+
 ## Connecting an AI assistant (MCP)
 
 VantaCore exposes an [MCP](https://modelcontextprotocol.io) server over Streamable HTTP:

@@ -1,6 +1,8 @@
 package vantaCore.application.importExport.appliaction.query.startImport;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.importExport.domain.event.ImportWasStarted;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.importExport.appliaction.service.ImportJobRunner;
 import vantaCore.application.importExport.domain.ImportConnectionSnapshot;
 import vantaCore.application.importExport.domain.ImportJobAggregate;
@@ -34,19 +36,22 @@ final public class StartImportQueryHandler implements QueryHandlerInterface<Star
     private final ImportJobRepositoryInterface jobRepository;
     private final ImportJobRunner jobRunner;
     private final CurrentUserProviderInterface currentUserProvider;
+    private final EventBusInterface eventBus;
 
     public StartImportQueryHandler(
         ProjectAggregateRepositoryInterface projectRepository,
         ImportConnectionRepositoryInterface connectionRepository,
         ImportJobRepositoryInterface jobRepository,
         ImportJobRunner jobRunner,
-        CurrentUserProviderInterface currentUserProvider
+        CurrentUserProviderInterface currentUserProvider,
+        EventBusInterface eventBus
     ) {
         this.projectRepository = projectRepository;
         this.connectionRepository = connectionRepository;
         this.jobRepository = jobRepository;
         this.jobRunner = jobRunner;
         this.currentUserProvider = currentUserProvider;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -76,6 +81,8 @@ final public class StartImportQueryHandler implements QueryHandlerInterface<Star
         Instant now = Instant.now();
 
         this.jobRepository.save(ImportJobAggregate.newJob(jobId, projectId, currentUserId, now));
+
+        this.eventBus.dispatch(new ImportWasStarted(jobId.value(), projectId, query.getProvider().name()));
 
         this.jobRunner.runAsync(
             jobId,

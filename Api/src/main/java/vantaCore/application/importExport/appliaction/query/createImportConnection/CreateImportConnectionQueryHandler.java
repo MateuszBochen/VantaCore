@@ -1,6 +1,8 @@
 package vantaCore.application.importExport.appliaction.query.createImportConnection;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.importExport.domain.event.ImportConnectionWasCreated;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.importExport.appliaction.dto.CreateImportConnectionRequest;
 import vantaCore.application.importExport.domain.ImportConnectionAggregate;
 import vantaCore.application.importExport.domain.repository.ImportConnectionRepositoryInterface;
@@ -26,15 +28,18 @@ final public class CreateImportConnectionQueryHandler
     private final ProjectAggregateRepositoryInterface projectRepository;
     private final ImportConnectionRepositoryInterface connectionRepository;
     private final CurrentUserProviderInterface currentUserProvider;
+    private final EventBusInterface eventBus;
 
     public CreateImportConnectionQueryHandler(
         ProjectAggregateRepositoryInterface projectRepository,
         ImportConnectionRepositoryInterface connectionRepository,
-        CurrentUserProviderInterface currentUserProvider
+        CurrentUserProviderInterface currentUserProvider,
+        EventBusInterface eventBus
     ) {
         this.projectRepository = projectRepository;
         this.connectionRepository = connectionRepository;
         this.currentUserProvider = currentUserProvider;
+        this.eventBus = eventBus;
     }
 
     @Override
@@ -67,6 +72,11 @@ final public class CreateImportConnectionQueryHandler
         );
 
         this.connectionRepository.save(connection);
+
+        this.eventBus.dispatch(new ImportConnectionWasCreated(
+            connectionId.value(), projectId.value(), request.getProvider().name(),
+            normalizeBaseUrl(request.getBaseUrl()), blankToNull(request.getSourceProject())
+        ));
 
         ImportConnectionResult result = new ImportConnectionResult(connectionId.value());
 

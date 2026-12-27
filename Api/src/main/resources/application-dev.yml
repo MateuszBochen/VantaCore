@@ -9,6 +9,10 @@ spring:
 app:
   security:
     credential-encryption-key: ${CREDENTIAL_ENCRYPTION_KEY:dev-only-credential-encryption-key-change-me}
+  events:
+    # A state-changing command without a domain event fails the request in dev (see
+    # RequireDomainEventMiddleware) instead of only logging, so it's caught while developing.
+    require-domain-event: strict
 
 springdoc:
   swagger-ui:

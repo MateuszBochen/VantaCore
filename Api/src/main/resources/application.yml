@@ -10,6 +10,16 @@ spring:
       secret: ${JWT_SECRET}
       expiration: ${JWT_EXPIRATION:3600000}
 
+  # Broker for app.messaging (RabbitMqMessagePublisher). Connected lazily - with messaging disabled
+  # nothing ever connects. Publisher confirms: a row leaves the outbox only once the broker has it.
+  rabbitmq:
+    host: ${RABBITMQ_HOST:rabbitmq}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:vantacore}
+    password: ${RABBITMQ_PASSWORD:vantacore}
+    virtual-host: ${RABBITMQ_VHOST:/}
+    publisher-confirm-type: simple
+
   datasource:
     url: jdbc:postgresql://db:5432/vantacore
     username: vantacore
@@ -74,6 +84,26 @@ app:
     # not just exactly 32 bytes.
     # No default for the same reason as spring.security.jwt.secret - required outside the dev profile.
     credential-encryption-key: ${CREDENTIAL_ENCRYPTION_KEY}
+  messaging:
+    # Publish domain events outside the process (transactional outbox -> broker). Off by default:
+    # with it off nothing is written to outbox_events and event envelopes aren't even built.
+    enabled: ${MESSAGING_ENABLED:false}
+    # Durable topic exchange every event is published to, routing key = event type
+    # (e.g. ticket.status-changed). VantaCore declares only the exchange - consumers declare and
+    # bind their own queues.
+    exchange: ${MESSAGING_EXCHANGE:vantacore.events}
+    # Outbox relay (OutboxRelay): how often it polls, rows per run, and the cap of its exponential
+    # backoff after a failed publish.
+    relay-interval-ms: ${MESSAGING_RELAY_INTERVAL_MS:500}
+    relay-batch-size: ${MESSAGING_RELAY_BATCH_SIZE:100}
+    relay-max-backoff: ${MESSAGING_RELAY_MAX_BACKOFF:PT5M}
+    # Published rows are kept this long for troubleshooting, then deleted (OutboxCleanupJob).
+    outbox-retention: ${MESSAGING_OUTBOX_RETENTION:P7D}
+  events:
+    # "log" (default): a state-changing command/query that dispatched no domain event is logged as
+    # an error. "strict": the request fails instead - used by the dev profile. See ADR-001 /
+    # RequireDomainEventMiddleware.
+    require-domain-event: ${EVENTS_REQUIRE_DOMAIN_EVENT:log}
   ollama:
     # "ollama" = the docker-compose service name, not localhost - see OllamaClient. bge-m3 dims
     # (1024) are baked into V29's `vector(1024)` column; changing the embedding model means a

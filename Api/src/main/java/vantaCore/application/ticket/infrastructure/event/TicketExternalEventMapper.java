@@ -8,6 +8,8 @@ import vantaCore.application.shared.application.event.envelope.ExternalEventMapp
 import vantaCore.application.ticket.domain.TicketSnapshot;
 import vantaCore.application.ticket.domain.event.NewTicketWasCreated;
 import vantaCore.application.ticket.domain.event.TicketFieldWasChanged;
+import vantaCore.application.ticket.domain.event.TicketRollupWasRecalculated;
+import vantaCore.application.ticket.domain.event.TicketsDoneAtWereSynced;
 import vantaCore.application.ticket.domain.event.TicketStatusWasChanged;
 import vantaCore.application.ticket.domain.event.TicketWasChanged;
 import vantaCore.application.ticket.domain.event.TicketWasDeleted;
@@ -55,6 +57,24 @@ public class TicketExternalEventMapper implements ExternalEventMapperInterface {
                     data.put("mentionedUserIds", event.mentionedUserIds());
                     data.put("mentionedByUserId", event.mentionedByUserId());
                     return new EventPayload(null, null, snapshot(event.ticket()), data);
+                }),
+            ExternalEventMapping.of(TicketRollupWasRecalculated.class, "ticket.rollup-recalculated",
+                event -> new EventAggregate("ticket", event.sourceTicketId(), event.projectId()),
+                event -> {
+                    Map<String, Object> data = new LinkedHashMap<>();
+                    data.put("rollup", event.rollup());
+                    data.put("affectedTicketIds", event.affectedTicketIds());
+                    data.put("delta", event.delta());
+                    data.put("progressByTicketId", event.progressByTicketId());
+                    return EventPayload.ofData(data);
+                }),
+            ExternalEventMapping.of(TicketsDoneAtWereSynced.class, "ticket.done-at-synced",
+                event -> new EventAggregate("project", event.projectId(), event.projectId()),
+                event -> {
+                    Map<String, Object> data = new LinkedHashMap<>();
+                    data.put("becameDoneTicketIds", event.becameDoneTicketIds());
+                    data.put("becameNotDoneTicketIds", event.becameNotDoneTicketIds());
+                    return EventPayload.ofData(data);
                 })
         );
     }

@@ -49,6 +49,22 @@ services:
     # which silently drops everything after the first token when combined with entrypoint ["sh","-c"]).
     command: ["ollama pull bge-m3 && ollama pull qwen2.5:3b-instruct"]
 
+  # Message broker for domain events (transactional outbox -> RabbitMQ). Opt-in: only started with
+  #   MESSAGING_ENABLED=true docker compose -f .deploy/docker/docker-compose.yml --profile messaging up -d
+  # Management UI: http://localhost:15672 (vantacore / vantacore).
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: vantaCore-rabbitmq
+    profiles: ["messaging"]
+    environment:
+      RABBITMQ_DEFAULT_USER: vantacore
+      RABBITMQ_DEFAULT_PASS: vantacore
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - ../../.data/rabbitmq/:/var/lib/rabbitmq
+
   pgadmin:
     image: dpage/pgadmin4
     container_name: vantaCore-pgadmin
@@ -72,6 +88,9 @@ services:
       # Supplies dev-only JWT/encryption secrets, Swagger UI and security DEBUG logging - see
       # Api/src/main/resources/application-dev.yml.
       SPRING_PROFILES_ACTIVE: dev
+      # Event publishing to RabbitMQ - set to true together with the "messaging" profile (see the
+      # rabbitmq service). No depends_on: the outbox relay just retries until the broker is up.
+      MESSAGING_ENABLED: ${MESSAGING_ENABLED:-false}
     ports:
       # WEB API
       - "8083:80"

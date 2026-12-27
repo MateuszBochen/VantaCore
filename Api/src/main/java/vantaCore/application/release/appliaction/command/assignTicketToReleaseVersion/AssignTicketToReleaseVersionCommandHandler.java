@@ -1,6 +1,7 @@
 package vantaCore.application.release.appliaction.command.assignTicketToReleaseVersion;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
 import vantaCore.application.release.domain.event.TicketWasAssignedToRelease;
 import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.release.domain.ReleaseAggregate;
@@ -39,10 +40,12 @@ final public class AssignTicketToReleaseVersionCommandHandler implements Command
             .min(Comparator.comparing(ReleaseSnapshot::plannedReleaseDate, Comparator.nullsLast(LocalDate::compareTo)));
 
         if (nextRelease.isEmpty()) {
+            DomainEventRecorder.nothingChanged();
             return null;
         }
 
         if (nextRelease.get().ticketIds().contains(command.getTicketId())) {
+            DomainEventRecorder.nothingChanged();
             return null;
         }
 

@@ -1,6 +1,7 @@
 package vantaCore.application.release.appliaction.command.upsertRelease;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
 import vantaCore.application.release.domain.event.ReleaseWasChanged;
 import vantaCore.application.release.domain.event.ReleaseWasCreated;
 import vantaCore.application.shared.application.event.EventBusInterface;
@@ -107,6 +108,8 @@ final public class UpsertReleaseCommandHandler implements CommandHandlerInterfac
             List<String> changedFields = release.changedSince(existing.get());
             if (!changedFields.isEmpty()) {
                 this.eventBus.dispatch(new ReleaseWasChanged(release.toSnapshot(), existing.get().toSnapshot(), changedFields));
+            } else {
+                DomainEventRecorder.nothingChanged();
             }
         }
 

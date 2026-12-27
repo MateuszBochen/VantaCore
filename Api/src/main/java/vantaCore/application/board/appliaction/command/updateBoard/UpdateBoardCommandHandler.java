@@ -1,6 +1,7 @@
 package vantaCore.application.board.appliaction.command.updateBoard;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
 import vantaCore.application.board.domain.event.BoardWasChanged;
 import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.board.appliaction.dto.BoardRequestConverter;
@@ -60,6 +61,8 @@ final public class UpdateBoardCommandHandler implements CommandHandlerInterface<
         List<String> changedFields = board.changedSince(existing);
         if (!changedFields.isEmpty()) {
             this.eventBus.dispatch(new BoardWasChanged(board.toSnapshot(), existing.toSnapshot(), changedFields));
+        } else {
+            DomainEventRecorder.nothingChanged();
         }
 
         return null;

@@ -1,5 +1,6 @@
 package vantaCore.application.webhook.infrastructure;
 
+import vantaCore.application.shared.infrastructure.transaction.AfterCommitExecutor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -23,6 +24,7 @@ public class WebhookExecutorConfig {
         executor.setThreadNamePrefix("webhook-delivery-");
         executor.initialize();
 
-        return executor;
+        // Tasks submitted inside a transaction start only after it commits - see AfterCommitExecutor.
+        return new AfterCommitExecutor(executor);
     }
 }

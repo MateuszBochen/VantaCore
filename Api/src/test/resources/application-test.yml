@@ -1,0 +1,25 @@
+# Integration tests (see IntegrationTestBase). The datasource comes from the Testcontainers
+# PostgreSQL via @ServiceConnection; everything else that has no default outside the dev profile is
+# set here.
+
+spring:
+  security:
+    jwt:
+      secret: test-only-jwt-secret-key-at-least-32-bytes-long
+
+app:
+  security:
+    credential-encryption-key: test-only-credential-encryption-key
+  storage:
+    root: ${java.io.tmpdir}/vantacore-test-storage
+  events:
+    # Same as dev - a test that changes state without an event fails loudly.
+    require-domain-event: strict
+  ollama:
+    # Nothing in the bus tests talks to Ollama; an unreachable address keeps it that way.
+    base-url: http://localhost:1
+
+logging:
+  level:
+    root: WARN
+    vantaCore: INFO

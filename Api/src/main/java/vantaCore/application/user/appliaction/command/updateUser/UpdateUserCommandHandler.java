@@ -1,6 +1,7 @@
 package vantaCore.application.user.appliaction.command.updateUser;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
 import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.user.domain.event.UserWasChanged;
 import vantaCore.application.shared.application.command.CommandHandlerInterface;
@@ -70,6 +71,8 @@ final public class UpdateUserCommandHandler implements CommandHandlerInterface<U
             this.eventBus.dispatch(new UserWasChanged(
                 userId.value(), newEmail.value(), request.getFirstName(), request.getLastName(), changedFields
             ));
+        } else {
+            DomainEventRecorder.nothingChanged();
         }
 
         return null;

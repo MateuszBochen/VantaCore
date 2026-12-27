@@ -1,6 +1,7 @@
 package vantaCore.application.ticket.appliaction.query.bulkUpdateTickets;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
 import vantaCore.application.project.domain.repository.ProjectAggregateRepositoryInterface;
 import vantaCore.application.project.domain.vo.ProjectId;
 import vantaCore.application.shared.application.command.CommandBusInterface;
@@ -73,6 +74,11 @@ final public class BulkUpdateTicketsQueryHandler implements QueryHandlerInterfac
         List<BulkTicketActionItemResult> results = ticketIds.stream()
             .map(ticketId -> applyAction(projectId.value(), ticketId, action, existedBefore))
             .toList();
+
+        // Every item failed validation - nothing was changed, so no event is the correct outcome.
+        if (results.stream().noneMatch(BulkTicketActionItemResult::success)) {
+            DomainEventRecorder.nothingChanged();
+        }
 
         BulkTicketActionResult result = new BulkTicketActionResult(results);
 

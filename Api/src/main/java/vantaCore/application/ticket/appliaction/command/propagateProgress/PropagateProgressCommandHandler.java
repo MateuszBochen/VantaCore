@@ -1,6 +1,9 @@
 package vantaCore.application.ticket.appliaction.command.propagateProgress;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
+import vantaCore.application.ticket.domain.event.TicketRollupWasRecalculated;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.project.domain.ProjectAggregate;
 import vantaCore.application.project.domain.repository.ProjectAggregateRepositoryInterface;
 import vantaCore.application.project.domain.vo.ProjectId;
@@ -14,6 +17,8 @@ import vantaCore.application.ticket.domain.vo.TicketId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /** Recomputes progress for command.getTicketId() and every ancestor above it, one level at a time
  - each level's recompute reads its DIRECT children only (their status if they're leaves, or their
@@ -27,19 +32,23 @@ final public class PropagateProgressCommandHandler implements CommandHandlerInte
 
     private final TicketAggregateRepositoryInterface repository;
     private final ProjectAggregateRepositoryInterface projectRepository;
+    private final EventBusInterface eventBus;
 
     public PropagateProgressCommandHandler(
         TicketAggregateRepositoryInterface repository,
-        ProjectAggregateRepositoryInterface projectRepository
+        ProjectAggregateRepositoryInterface projectRepository,
+        EventBusInterface eventBus
     ) {
         this.repository = repository;
         this.projectRepository = projectRepository;
+        this.eventBus = eventBus;
     }
 
     @Override
     public Void handle(PropagateProgressCommand command) {
         UUID currentId = command.getTicketId();
         ProjectAggregate project = null;
+        Map<UUID, Integer> progressByTicketId = new LinkedHashMap<>();
 
         while (currentId != null) {
             TicketId current = new TicketId(currentId);
@@ -48,7 +57,7 @@ final public class PropagateProgressCommandHandler implements CommandHandlerInte
             if (currentTicket.isEmpty()) {
                 // Deleted (or never existed) - nothing further up the chain to recompute either,
                 // since its own parentId went with it.
-                return null;
+                break;
             }
 
             TicketSnapshot snapshot = currentTicket.get().toSnapshot();
@@ -57,22 +66,32 @@ final public class PropagateProgressCommandHandler implements CommandHandlerInte
                 project = this.projectRepository.findById(new ProjectId(snapshot.projectId())).orElseThrow(ProjectNotFoundException::new);
             }
 
-            recompute(current, project);
+            progressByTicketId.put(currentId, recompute(current, project));
 
             currentId = snapshot.parentId();
+        }
+
+        if (!progressByTicketId.isEmpty()) {
+            this.eventBus.dispatch(new TicketRollupWasRecalculated(
+                project.getId().value(), command.getTicketId(), "progress",
+                List.copyOf(progressByTicketId.keySet()), null, progressByTicketId
+            ));
+        } else {
+            DomainEventRecorder.nothingChanged();
         }
 
         return null;
     }
 
-    private void recompute(TicketId id, ProjectAggregate project) {
+    /** Returns the new progress (null = back to leaf semantics). */
+    private Integer recompute(TicketId id, ProjectAggregate project) {
         List<TicketAggregate> children = this.repository.findAllByParentId(id);
 
         if (children.isEmpty()) {
             // Lost its last child (deleted/reparented away) - back to leaf semantics, see
             // TicketResultAssembler.computeProgress.
             this.repository.updateProgress(id, null);
-            return;
+            return null;
         }
 
         int sum = 0;
@@ -84,5 +103,6 @@ final public class PropagateProgressCommandHandler implements CommandHandlerInte
 
         int newProgress = Math.round(sum / (float) children.size());
         this.repository.updateProgress(id, newProgress);
+        return newProgress;
     }
 }

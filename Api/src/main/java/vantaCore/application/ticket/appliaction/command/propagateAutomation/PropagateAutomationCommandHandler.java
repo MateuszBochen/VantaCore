@@ -1,6 +1,7 @@
 package vantaCore.application.ticket.appliaction.command.propagateAutomation;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
 import vantaCore.application.project.domain.ProjectAggregate;
 import vantaCore.application.project.domain.repository.ProjectAggregateRepositoryInterface;
 import vantaCore.application.project.domain.vo.AutomationRule;
@@ -45,29 +46,34 @@ final public class PropagateAutomationCommandHandler implements CommandHandlerIn
 
     @Override
     public Void handle(PropagateAutomationCommand command) {
-        propagate(new TicketId(command.getTicketId()));
+        if (!propagate(new TicketId(command.getTicketId()))) {
+            // The ticket isn't done, or no child/parent needed completing - the common case.
+            DomainEventRecorder.nothingChanged();
+        }
 
         return null;
     }
 
-    private void propagate(TicketId ticketId) {
+    /** True when any ticket was changed (each change is saved together with its TicketWasChanged). */
+    private boolean propagate(TicketId ticketId) {
         TicketAggregate ticket = this.repository.findById(ticketId).orElse(null);
         if (ticket == null) {
-            return;
+            return false;
         }
 
         TicketSnapshot snapshot = ticket.toSnapshot();
 
         ProjectAggregate project = this.projectRepository.findById(new ProjectId(snapshot.projectId())).orElse(null);
         if (project == null || !project.isStatusDone(snapshot.statusId())) {
-            return;
+            return false;
         }
 
-        cascadeToChildren(ticketId, project);
-        cascadeToParent(snapshot, project);
+        // Non-short-circuit: both directions always run.
+        return cascadeToChildren(ticketId, project) | cascadeToParent(snapshot, project);
     }
 
-    private void cascadeToChildren(TicketId ticketId, ProjectAggregate project) {
+    private boolean cascadeToChildren(TicketId ticketId, ProjectAggregate project) {
+        boolean changed = false;
         for (TicketAggregate child : this.repository.findAllByParentId(ticketId)) {
             TicketSnapshot childSnapshot = child.toSnapshot();
 
@@ -83,32 +89,34 @@ final public class PropagateAutomationCommandHandler implements CommandHandlerIn
             TicketAggregate updatedChild = applyStatus(child, doneStatusId.get(), project);
             this.repository.save(updatedChild);
             this.eventBus.dispatch(new TicketWasChanged(updatedChild.toSnapshot()));
+            changed = true;
 
             // the child may have its own children
             propagate(childSnapshot.id());
         }
+        return changed;
     }
 
-    private void cascadeToParent(TicketSnapshot snapshot, ProjectAggregate project) {
+    private boolean cascadeToParent(TicketSnapshot snapshot, ProjectAggregate project) {
         if (snapshot.parentId() == null) {
-            return;
+            return false;
         }
 
         TicketId parentId = new TicketId(snapshot.parentId());
         TicketAggregate parent = this.repository.findById(parentId).orElse(null);
         if (parent == null) {
-            return;
+            return false;
         }
 
         TicketSnapshot parentSnapshot = parent.toSnapshot();
 
         if (project.isStatusDone(parentSnapshot.statusId())) {
-            return;
+            return false;
         }
 
         Optional<AutomationRule> rule = project.findAutomationRuleForParentType(parentSnapshot.issueTypeId());
         if (rule.isEmpty()) {
-            return;
+            return false;
         }
 
         List<TicketAggregate> siblings = this.repository.findAllByParentId(parentId);
@@ -119,7 +127,7 @@ final public class PropagateAutomationCommandHandler implements CommandHandlerIn
             });
 
         if (!allSiblingsDone) {
-            return;
+            return false;
         }
 
         TicketAggregate updatedParent = applyStatus(parent, rule.get().setParentStatusId(), project);
@@ -128,6 +136,7 @@ final public class PropagateAutomationCommandHandler implements CommandHandlerIn
 
         // completing the parent might complete the grandparent's children too
         propagate(parentId);
+        return true;
     }
 
     private TicketAggregate applyStatus(TicketAggregate ticket, UUID statusId, ProjectAggregate project) {

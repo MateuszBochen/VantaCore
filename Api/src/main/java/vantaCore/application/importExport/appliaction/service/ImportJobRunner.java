@@ -4,6 +4,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+import vantaCore.application.importExport.domain.event.ImportHasFailed;
+import vantaCore.application.importExport.domain.event.ImportWasFinished;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.comment.appliaction.command.addComment.AddCommentCommand;
 import vantaCore.application.comment.appliaction.dto.CommentRequest;
 import vantaCore.application.file.appliaction.command.uploadTicketAttachment.UploadTicketAttachmentCommand;
@@ -83,6 +86,7 @@ public class ImportJobRunner {
     private final ProjectAggregateRepositoryInterface projectRepository;
     private final CommandBusInterface commandBus;
     private final Executor importExecutor;
+    private final EventBusInterface eventBus;
 
     public ImportJobRunner(
         ImportJobRepositoryInterface jobRepository,
@@ -97,7 +101,8 @@ public class ImportJobRunner {
         // QueryBus -> ... -> CommandBus is one-directional, unlike the genuine CommandBus<->EventBus
         // cycle @Lazy exists for elsewhere.
         CommandBusInterface commandBus,
-        @Qualifier("importExecutor") Executor importExecutor
+        @Qualifier("importExecutor") Executor importExecutor,
+        EventBusInterface eventBus
     ) {
         this.jobRepository = jobRepository;
         this.connectionRepository = connectionRepository;
@@ -107,6 +112,7 @@ public class ImportJobRunner {
         this.projectRepository = projectRepository;
         this.commandBus = commandBus;
         this.importExecutor = importExecutor;
+        this.eventBus = eventBus;
     }
 
     public void runAsync(
@@ -164,10 +170,17 @@ public class ImportJobRunner {
 
             ImportReport report = counters.toReport(rows);
             saveJob(job -> job.withCompleted(report, Instant.now()), jobId);
+            this.eventBus.dispatch(new ImportWasFinished(
+                jobId.value(), projectId, report.createdCount(), report.skippedCount(), report.failedCount(),
+                report.skippedAttachmentsCount(), report.skippedCommentsCount()
+            ));
         } catch (Exception exception) {
             log.error("Import job {} failed", jobId, exception);
             ImportReport partial = counters.toReport(rows);
             saveJob(job -> job.withFailed(partial, Instant.now()), jobId);
+            this.eventBus.dispatch(new ImportHasFailed(
+                jobId.value(), projectId, partial.createdCount(), partial.failedCount(), exception.getClass().getSimpleName()
+            ));
         }
     }
 

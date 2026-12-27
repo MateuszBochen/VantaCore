@@ -1,6 +1,7 @@
 package vantaCore.application.sprint.appliaction.command.updateSprintTicket;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
 import vantaCore.application.sprint.domain.event.SprintWasChanged;
 import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.board.domain.BoardAggregate;
@@ -115,6 +116,8 @@ final public class UpdateSprintTicketCommandHandler implements CommandHandlerInt
         List<String> changedFields = sprint.changedPlanningSince(existing);
         if (!changedFields.isEmpty()) {
             this.eventBus.dispatch(new SprintWasChanged(sprint.toSnapshot(), existingSnapshot, changedFields));
+        } else {
+            DomainEventRecorder.nothingChanged();
         }
 
         return null;

@@ -27,6 +27,7 @@
 		<url/>
 	</scm>
 	<properties>
+		<testcontainers.version>1.21.3</testcontainers.version>
 		<java.version>21</java.version>
 		<!-- changes for hot reloading -->
 		<go-offline-maven-plugin.version>1.2.8</go-offline-maven-plugin.version>
@@ -61,9 +62,37 @@
 		</dependency>
 
 		<!-- end wep api -->
+		<!-- Event publishing to RabbitMQ (transactional outbox relay) - only connects when
+		     app.messaging.enabled=true. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-amqp</artifactId>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<!-- Integration tests against a real PostgreSQL (pgvector image, same as dev) - versions
+		     managed by the Spring Boot parent. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-testcontainers</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>junit-jupiter</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>postgresql</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>rabbitmq</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<!-- changes for hot reloading -->
@@ -150,6 +179,17 @@
 
 	<build>
 		<plugins>
+			<!-- Testcontainers' bundled Docker client defaults to Docker API 1.32, which Docker Engine
+			     29+ rejects (minimum 1.40) - pin a version every Docker since 20.10 accepts. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<systemPropertyVariables>
+						<api.version>1.41</api.version>
+					</systemPropertyVariables>
+				</configuration>
+			</plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>

@@ -1,6 +1,7 @@
 package vantaCore.application.project.appliaction.command.upsertProject;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
 import vantaCore.application.project.appliaction.dto.AutomationRuleRequest;
 import vantaCore.application.project.appliaction.dto.CustomFieldDefinitionRequest;
 import vantaCore.application.project.appliaction.dto.FlagRequest;
@@ -82,6 +83,8 @@ final public class UpsertProjectCommandHandler implements CommandHandlerInterfac
             List<String> changedSections = project.changedSettingsSince(previous);
             if (!changedSections.isEmpty()) {
                 this.eventBus.dispatch(new ProjectSettingsWereChanged(project, previous, changedSections));
+            } else {
+                DomainEventRecorder.nothingChanged();
             }
         }
 

@@ -1,10 +1,14 @@
 package vantaCore.application.auditLog.infrastructure.middleware;
 
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import vantaCore.application.shared.infrastructure.transaction.AfterCommit;
 import vantaCore.application.auditLog.domain.AuditAction;
 import vantaCore.application.auditLog.domain.AuditLogEntry;
 import vantaCore.application.auditLog.domain.AuditLogEntry.FieldDiff;
@@ -45,11 +49,13 @@ public class AuditLoggingMiddleware implements CommandMiddlewareInterface {
     private final Map<AuditResourceType, AuditSnapshotProviderInterface> providers;
     private final AuditLogEntryRepositoryInterface repository;
     private final UserAggregateRepositoryInterface userRepository;
+    private final TransactionTemplate isolatedTransaction;
 
     public AuditLoggingMiddleware(
         List<AuditSnapshotProviderInterface> providers,
         AuditLogEntryRepositoryInterface repository,
-        UserAggregateRepositoryInterface userRepository
+        UserAggregateRepositoryInterface userRepository,
+        PlatformTransactionManager transactionManager
     ) {
         this.providers = new HashMap<>();
         for (AuditSnapshotProviderInterface provider : providers) {
@@ -57,6 +63,8 @@ public class AuditLoggingMiddleware implements CommandMiddlewareInterface {
         }
         this.repository = repository;
         this.userRepository = userRepository;
+        this.isolatedTransaction = new TransactionTemplate(transactionManager);
+        this.isolatedTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     @Override
@@ -130,9 +138,20 @@ public class AuditLoggingMiddleware implements CommandMiddlewareInterface {
         UUID actorId = resolveActorId(authentication);
         String actorEmail = resolveActorEmail(actorId);
 
-        this.repository.save(new AuditLogEntry(
+        AuditLogEntry entry = new AuditLogEntry(
             UUID.randomUUID(), projectId, resourceType, resourceId, action, actorId, actorEmail, Instant.now(), diff
-        ));
+        );
+
+        // Saved only once the command's transaction has committed - only real changes get audited -
+        // and in a transaction of its own, so an audit write failure can never mark the command's
+        // transaction rollback-only and fail an operation that itself succeeded.
+        AfterCommit.run(() -> {
+            try {
+                this.isolatedTransaction.executeWithoutResult(status -> this.repository.save(entry));
+            } catch (RuntimeException exception) {
+                log.error("Failed to record audit log entry for {} {}", resourceType, resourceId, exception);
+            }
+        });
     }
 
     private Map<String, FieldDiff> toFieldDiffs(Map<String, Object> fields, boolean isAfter) {

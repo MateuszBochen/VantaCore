@@ -1,6 +1,7 @@
 package vantaCore.application.testCase.appliaction.command.upsertTestCases;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
 import vantaCore.application.testCase.domain.TestCaseSnapshot;
 import vantaCore.application.testCase.domain.event.TestCasesWereChanged;
 import vantaCore.application.shared.application.event.EventBusInterface;
@@ -123,6 +124,8 @@ final public class UpsertTestCasesCommandHandler implements CommandHandlerInterf
             this.eventBus.dispatch(new TestCasesWereChanged(
                 projectId.value(), ticketId.value(), saved, createdIds, changedIds, deletedIds
             ));
+        } else {
+            DomainEventRecorder.nothingChanged();
         }
 
         return null;

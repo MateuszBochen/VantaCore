@@ -120,6 +120,24 @@ domain event instead, and let an event handler living in the *owning* module rea
   caller needs answered in the same request — this rule is about avoiding direct **write-side effects**
   across modules, not about eliminating every cross-module read.
 
+## Every state change emits a domain event (ADR-001)
+
+- Every command - and every query annotated `@StateChanging` (a query only because it returns data,
+  e.g. a generated token) - must dispatch at least one domain event, itself or through the commands
+  it dispatches. `RequireDomainEventMiddleware` checks it: in the `dev` profile
+  (`app.events.require-domain-event: strict`) a violation fails the request, elsewhere it's logged.
+- Operation that turned out to change nothing (identical save, zero delta, muted notification):
+  call `DomainEventRecorder.nothingChanged()` instead of dispatching an event.
+- Message class that never changes business state (test delivery, transient login state, derived
+  search index): annotate it `@NoDomainEvent(reason = "...")`.
+- Events are records in `<module>.domain.event`, past tense, carrying **plain fields or snapshots -
+  never secrets** (passwords/hashes, tokens, client/webhook secrets) and never an aggregate that holds
+  one. Each module maps its events to the external, versioned envelope in
+  `<module>/infrastructure/event/<Module>ExternalEventMapper` (routing key `<aggregate>.<kebab-event>`,
+  payload `snapshot` / `changedFields` / `before` / `data`) - see `EventEnvelopeMiddleware`.
+- For an edit, dispatch a "changed" event only when something actually changed - put the diff logic
+  in the aggregate (`changedSince(previous)`-style), not in the handler.
+
 ## Domain building blocks
 
 - **Aggregate** (e.g. `UserAggregate`) — plain object composed of value objects + a `Set<Role>`. No setters;
@@ -147,10 +165,17 @@ domain event instead, and let an event handler living in the *owning* module rea
 - `RestExceptionHandler` (`@RestControllerAdvice`) catches `ClientException` and formats its notifications
   into a `Collection<Notification>` response with the exception's own status; anything else falls through
   to a generic 500 handler (stack trace only included when the `dev` profile is active).
-- `TransactionMiddleware` exists in `shared/infrastructure/middleware` but is **not currently registered as
-  a Spring bean** (no `@Component`/`@Service`, nothing constructs it) — command/query handlers do not
-  actually run inside a transaction today. If you need transactional handling, register it explicitly rather
-  than assuming it's already wired in.
+- **Transactions**: `TransactionMiddleware` (outermost, `@Order`) runs every command and every
+  `@StateChanging` query in one DB transaction, together with everything it causes synchronously
+  (nested commands join it, synchronous event handlers, envelope sinks) - any exception rolls all of
+  it back, and exceptions pass through unchanged (a 422 stays a 422). Opt out per message class with
+  `@NotTransactional(reason)` when its inner commands must commit independently (bulk update) or it
+  runs long external calls (documentation reindex).
+- **Side effects leaving the transaction run after commit**: the background pools (automation,
+  webhook delivery, import, `AsyncEvent` handlers) are wrapped in `AfterCommitExecutor`, WebSocket
+  pushes and audit-log writes go through `AfterCommit.run(...)` - they see committed data and are
+  dropped on rollback. Anything new that hands work to another thread, calls out, or must not fail
+  the command (audit-style) should do the same.
 
 ## REST/response layer
 
@@ -177,12 +202,16 @@ domain event instead, and let an event handler living in the *owning* module rea
 1. Request DTO in `appliaction/dto` with bean-validation annotations.
 2. `XxxCommand` wrapping the DTO with `@Valid @NotNull`.
 3. `XxxCommandHandler implements CommandHandlerInterface<XxxCommand>`, `@Component`.
-4. Controller under `ui/http/rest/controller/<area>`, dispatch via `CommandBusInterface`.
+4. Domain event in `<module>.domain.event`, dispatched by the handler (or `nothingChanged()` /
+   `@NoDomainEvent`), plus its mapping in the module's `ExternalEventMapper` - see "Every state change
+   emits a domain event".
+5. Controller under `ui/http/rest/controller/<area>`, dispatch via `CommandBusInterface`.
 
 **Query (returns data):**
 1. Request DTO (if any input) in `appliaction/dto`.
 2. `XxxQuery` wrapping the DTO with `@Valid @NotNull` (or empty if no input).
 3. `XxxQueryHandler implements QueryHandlerInterface<XxxQuery, Item<XxxResult>>` (or `Collection<...>` for
    lists), `@Component`. Wrap the return value with `Item.fromPayload(id, result)` inside the handler.
-4. Controller under `ui/http/rest/controller/<area>`, dispatch via `QueryBusInterface.ask(...)` and pass the
+4. If the query changes state: annotate it `@StateChanging` and dispatch a domain event like a command.
+5. Controller under `ui/http/rest/controller/<area>`, dispatch via `QueryBusInterface.ask(...)` and pass the
    result straight to `OpenApiResponse.one(...)`/`many(...)`.

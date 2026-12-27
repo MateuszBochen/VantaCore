@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
+import vantaCore.application.shared.infrastructure.transaction.AfterCommit;
 import vantaCore.application.shared.domain.realtime.RealtimeNotifierInterface;
 
 import java.io.IOException;
@@ -35,23 +36,29 @@ public class WebSocketRealtimeNotifier implements RealtimeNotifierInterface {
     @Override
     public void broadcastAll(String eventType, Object payload) {
         String json = toJson(eventType, payload);
-        var sessions = this.sessionRegistry.allSessions();
-        log.info("Broadcasting {} to {} connected session(s)", eventType, sessions.size());
-        sessions.forEach(session -> send(session, json));
+        // After commit: clients react by re-fetching, which must already see the change (and must
+        // never hear about one that rolls back).
+        AfterCommit.run(() -> {
+            var sessions = this.sessionRegistry.allSessions();
+            log.info("Broadcasting {} to {} connected session(s)", eventType, sessions.size());
+            sessions.forEach(session -> send(session, json));
+        });
     }
 
     @Override
     public void notifyUser(UUID userId, String eventType, Object payload) {
         String json = toJson(eventType, payload);
-        var sessions = this.sessionRegistry.sessionsFor(userId);
+        AfterCommit.run(() -> {
+            var sessions = this.sessionRegistry.sessionsFor(userId);
 
-        if (sessions.isEmpty()) {
-            log.info("notifyUser: no connected WebSocket session for user {} (type={}) - dropped, not queued", userId, eventType);
-            return;
-        }
+            if (sessions.isEmpty()) {
+                log.info("notifyUser: no connected WebSocket session for user {} (type={}) - dropped, not queued", userId, eventType);
+                return;
+            }
 
-        log.info("Sending {} to user {} ({} session(s))", eventType, userId, sessions.size());
-        sessions.forEach(session -> send(session, json));
+            log.info("Sending {} to user {} ({} session(s))", eventType, userId, sessions.size());
+            sessions.forEach(session -> send(session, json));
+        });
     }
 
     private String toJson(String eventType, Object payload) {

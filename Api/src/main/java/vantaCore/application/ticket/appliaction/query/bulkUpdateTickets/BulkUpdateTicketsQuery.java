@@ -1,5 +1,6 @@
 package vantaCore.application.ticket.appliaction.query.bulkUpdateTickets;
 
+import vantaCore.application.shared.domain.bus.NotTransactional;
 import vantaCore.application.shared.domain.event.StateChanging;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -18,6 +19,7 @@ import java.util.UUID;
 // feature.
 @RequiresResource(Resource.TICKET_VIEW)
 @StateChanging
+@NotTransactional(reason = "Each per-ticket command commits or fails on its own - one failing ticket must not undo the others")
 final public class BulkUpdateTicketsQuery {
 
     @NotNull

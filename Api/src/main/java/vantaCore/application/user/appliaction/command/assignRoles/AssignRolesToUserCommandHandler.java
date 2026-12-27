@@ -1,6 +1,7 @@
 package vantaCore.application.user.appliaction.command.assignRoles;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
 import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.user.domain.event.UserRolesWereChanged;
 import vantaCore.application.role.domain.RoleAggregate;
@@ -60,6 +61,8 @@ final public class AssignRolesToUserCommandHandler implements CommandHandlerInte
                 roleIds.stream().map(RoleId::value).collect(Collectors.toSet()),
                 existing.getRoleIds().stream().map(RoleId::value).collect(Collectors.toSet())
             ));
+        } else {
+            DomainEventRecorder.nothingChanged();
         }
 
         return null;

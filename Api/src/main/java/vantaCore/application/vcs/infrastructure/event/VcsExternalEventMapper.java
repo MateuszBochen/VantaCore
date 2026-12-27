@@ -7,6 +7,8 @@ import vantaCore.application.shared.application.event.envelope.ExternalEventMapp
 import vantaCore.application.shared.application.event.envelope.ExternalEventMapping;
 import vantaCore.application.vcs.domain.event.VcsBranchWasCreated;
 import vantaCore.application.vcs.domain.event.VcsCommitWasPushed;
+import vantaCore.application.vcs.domain.event.VcsDeploymentWasRecorded;
+import vantaCore.application.vcs.domain.event.VcsPullRequestApprovalsWereChanged;
 import vantaCore.application.vcs.domain.event.VcsPullRequestWasDeclined;
 import vantaCore.application.vcs.domain.event.VcsPullRequestWasMerged;
 import vantaCore.application.vcs.domain.event.VcsPullRequestWasOpened;
@@ -37,7 +39,24 @@ public class VcsExternalEventMapper implements ExternalEventMapperInterface {
                 event -> EventPayload.ofData(pullRequest(event.pullRequestId(), event.title(), event.url()))),
             ExternalEventMapping.of(VcsPullRequestWasDeclined.class, "vcs.pull-request-declined",
                 event -> new EventAggregate("ticket", event.ticketId(), event.projectId()),
-                event -> EventPayload.ofData(pullRequest(event.pullRequestId(), event.title(), event.url())))
+                event -> EventPayload.ofData(pullRequest(event.pullRequestId(), event.title(), event.url()))),
+            ExternalEventMapping.of(VcsPullRequestApprovalsWereChanged.class, "vcs.pull-request-approvals-changed",
+                event -> new EventAggregate("ticket", event.ticketId(), event.projectId()),
+                event -> {
+                    Map<String, Object> data = new LinkedHashMap<>();
+                    data.put("pullRequestId", event.pullRequestId());
+                    data.put("approvingReviewers", event.approvingReviewers());
+                    return EventPayload.ofData(data);
+                }),
+            ExternalEventMapping.of(VcsDeploymentWasRecorded.class, "vcs.deployment-recorded",
+                event -> new EventAggregate("ticket", event.ticketId(), event.projectId()),
+                event -> {
+                    Map<String, Object> data = new LinkedHashMap<>();
+                    data.put("environment", event.environment());
+                    data.put("status", event.status());
+                    data.put("deployedAt", event.deployedAt());
+                    return EventPayload.ofData(data);
+                })
         );
     }
 

@@ -1,6 +1,7 @@
 package vantaCore.application.role.appliaction.command.updateRole;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
 import vantaCore.application.shared.domain.accessControl.Resource;
 import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.role.domain.event.RoleWasChanged;
@@ -65,6 +66,8 @@ final public class UpdateRoleCommandHandler implements CommandHandlerInterface<U
                 existing.getName(),
                 codes(existing.getResources())
             ));
+        } else {
+            DomainEventRecorder.nothingChanged();
         }
 
         return null;

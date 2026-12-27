@@ -1,6 +1,7 @@
 package vantaCore.application.notification.appliaction.command.createNotification;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
 import vantaCore.application.notification.domain.event.NotificationWasCreated;
 import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.notification.appliaction.query.listNotifications.NotificationResult;
@@ -53,6 +54,7 @@ final public class CreateNotificationCommandHandler implements CommandHandlerInt
         NotificationMode mode = this.preferenceResolver.resolve(command.getUserId(), projectId, eventType);
 
         if (mode == NotificationMode.MUTED) {
+            DomainEventRecorder.nothingChanged();
             return null;
         }
 

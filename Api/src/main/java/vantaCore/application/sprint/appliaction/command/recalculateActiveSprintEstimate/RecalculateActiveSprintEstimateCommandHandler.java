@@ -1,6 +1,7 @@
 package vantaCore.application.sprint.appliaction.command.recalculateActiveSprintEstimate;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
 import vantaCore.application.sprint.domain.event.SprintEstimateWasRecalculated;
 import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.shared.application.command.CommandHandlerInterface;
@@ -41,7 +42,7 @@ final public class RecalculateActiveSprintEstimateCommandHandler
         // The sprint may have raced to CLOSED between the triggering event and this dispatch (both
         // synchronous within the same request, but from the ticket module's side) - harmless either
         // way, closeSprint's own final refresh is authoritative once that happens.
-        this.repository.findById(sprintId).ifPresent(sprint -> {
+        this.repository.findById(sprintId).ifPresentOrElse(sprint -> {
             List<EstimateUnitValue> actualEstimateUnit =
                 this.estimateCalculator.calculate(sprint.toSnapshot().ticketIds(), true);
 
@@ -54,7 +55,7 @@ final public class RecalculateActiveSprintEstimateCommandHandler
             this.burndownRecorder.recordToday(updated);
 
             this.eventBus.dispatch(new SprintEstimateWasRecalculated(updated.toSnapshot()));
-        });
+        }, DomainEventRecorder::nothingChanged);
 
         return null;
     }

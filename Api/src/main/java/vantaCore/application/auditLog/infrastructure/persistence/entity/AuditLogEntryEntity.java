@@ -3,6 +3,8 @@ package vantaCore.application.auditLog.infrastructure.persistence.entity;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -24,7 +26,12 @@ import java.util.UUID;
 @Table(name = "audit_log_entries")
 public class AuditLogEntryEntity {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    // JavaTimeModule: snapshots carry java.time values (e.g. a worklog entry's LocalDateTime date) -
+    // without it every such diff failed to serialize and the entry was silently never written.
+    // ISO strings rather than numeric timestamps, readable in the audit log UI.
+    private static final ObjectMapper MAPPER = new ObjectMapper()
+        .registerModule(new JavaTimeModule())
+        .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     private static final TypeReference<Map<String, FieldDiff>> DIFF_TYPE = new TypeReference<>() {
     };
 

@@ -1,6 +1,7 @@
 package vantaCore.application.sprint.appliaction.command.upsertSprint;
 
 import org.springframework.stereotype.Component;
+import vantaCore.application.shared.application.event.DomainEventRecorder;
 import vantaCore.application.sprint.domain.event.SprintWasChanged;
 import vantaCore.application.sprint.domain.event.SprintWasCreated;
 import vantaCore.application.shared.application.event.EventBusInterface;
@@ -121,6 +122,8 @@ final public class UpsertSprintCommandHandler implements CommandHandlerInterface
             List<String> changedFields = sprint.changedPlanningSince(existing.get());
             if (!changedFields.isEmpty()) {
                 this.eventBus.dispatch(new SprintWasChanged(sprint.toSnapshot(), existing.get().toSnapshot(), changedFields));
+            } else {
+                DomainEventRecorder.nothingChanged();
             }
         }
 

@@ -8,6 +8,8 @@ import vantaCore.application.ticket.domain.repository.TicketAggregateRepositoryI
 import vantaCore.application.ticket.domain.vo.TicketKey;
 import vantaCore.application.vcs.domain.event.VcsBranchWasCreated;
 import vantaCore.application.vcs.domain.event.VcsCommitWasPushed;
+import vantaCore.application.vcs.domain.event.VcsDeploymentWasRecorded;
+import vantaCore.application.vcs.domain.event.VcsPullRequestApprovalsWereChanged;
 import vantaCore.application.vcs.domain.event.VcsPullRequestWasDeclined;
 import vantaCore.application.vcs.domain.event.VcsPullRequestWasMerged;
 import vantaCore.application.vcs.domain.event.VcsPullRequestWasOpened;
@@ -133,19 +135,23 @@ public class DevelopmentActivityLinker {
         ProjectAggregate project, String prId, String title, String description, String url, String reviewerId, boolean approved
     ) {
         for (String key : matchedKeys(project, title, description)) {
-            findTicketId(project, key).ifPresent(ticketId -> this.activityRepository.update(ticketId, activity -> {
-                DevelopmentPullRequest existing = activity.findPullRequest(prId)
-                    .orElse(new DevelopmentPullRequest(prId, title, PullRequestStatus.OPEN, Set.of(), url));
+            findTicketId(project, key).ifPresent(ticketId -> {
+                Set<String> reviewers = new HashSet<>();
+                this.activityRepository.update(ticketId, activity -> {
+                    DevelopmentPullRequest existing = activity.findPullRequest(prId)
+                        .orElse(new DevelopmentPullRequest(prId, title, PullRequestStatus.OPEN, Set.of(), url));
 
-                Set<String> reviewers = new HashSet<>(existing.approvingReviewers());
-                if (approved) {
-                    reviewers.add(reviewerId);
-                } else {
-                    reviewers.remove(reviewerId);
-                }
+                    reviewers.addAll(existing.approvingReviewers());
+                    if (approved) {
+                        reviewers.add(reviewerId);
+                    } else {
+                        reviewers.remove(reviewerId);
+                    }
 
-                return activity.withPullRequest(new DevelopmentPullRequest(prId, existing.title(), existing.status(), reviewers, existing.url()));
-            }));
+                    return activity.withPullRequest(new DevelopmentPullRequest(prId, existing.title(), existing.status(), reviewers, existing.url()));
+                });
+                this.eventBus.dispatch(new VcsPullRequestApprovalsWereChanged(project.getId().value(), ticketId, prId, reviewers));
+            });
         }
     }
 
@@ -156,12 +162,15 @@ public class DevelopmentActivityLinker {
         ProjectAggregate project, String prId, String title, String description, String url, Set<String> approvingReviewerIds
     ) {
         for (String key : matchedKeys(project, title, description)) {
-            findTicketId(project, key).ifPresent(ticketId -> this.activityRepository.update(ticketId, activity -> {
-                DevelopmentPullRequest existing = activity.findPullRequest(prId)
-                    .orElse(new DevelopmentPullRequest(prId, title, PullRequestStatus.OPEN, Set.of(), url));
+            findTicketId(project, key).ifPresent(ticketId -> {
+                this.activityRepository.update(ticketId, activity -> {
+                    DevelopmentPullRequest existing = activity.findPullRequest(prId)
+                        .orElse(new DevelopmentPullRequest(prId, title, PullRequestStatus.OPEN, Set.of(), url));
 
-                return activity.withPullRequest(new DevelopmentPullRequest(prId, existing.title(), existing.status(), approvingReviewerIds, existing.url()));
-            }));
+                    return activity.withPullRequest(new DevelopmentPullRequest(prId, existing.title(), existing.status(), approvingReviewerIds, existing.url()));
+                });
+                this.eventBus.dispatch(new VcsPullRequestApprovalsWereChanged(project.getId().value(), ticketId, prId, approvingReviewerIds));
+            });
         }
     }
 
@@ -170,9 +179,12 @@ public class DevelopmentActivityLinker {
      is a best-effort inference rather than a specified contract. */
     public void linkDeployment(ProjectAggregate project, String matchText, String environment, DeploymentStatus status, Instant deployedAt) {
         for (String key : this.extractor.extract(matchText, prefixOf(project))) {
-            findTicketId(project, key).ifPresent(ticketId ->
-                this.activityRepository.update(ticketId, activity -> activity.withDeployment(new Deployment(environment, status, deployedAt)))
-            );
+            findTicketId(project, key).ifPresent(ticketId -> {
+                this.activityRepository.update(ticketId, activity -> activity.withDeployment(new Deployment(environment, status, deployedAt)));
+                this.eventBus.dispatch(new VcsDeploymentWasRecorded(
+                    project.getId().value(), ticketId, environment, status != null ? status.name() : null, deployedAt
+                ));
+            });
         }
     }
 

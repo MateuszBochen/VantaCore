@@ -70,6 +70,20 @@ services:
     # through as-is (no splitting), giving -c the whole "a && b" string as intended.
     command: ["ollama pull bge-m3 && ollama pull qwen2.5:3b-instruct"]
 
+  # Message broker for domain events - opt-in, started only with --profile messaging (and
+  # MESSAGING_ENABLED=true in .env.staging). Internal only: no host ports, the management UI is
+  # reachable through an SSH tunnel to the container if needed.
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: vantaCore-staging-rabbitmq
+    restart: unless-stopped
+    profiles: ["messaging"]
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-vantacore}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-}
+    volumes:
+      - ../../.data-staging/rabbitmq/:/var/lib/rabbitmq
+
   api:
     image: vantacore-api:${API_IMAGE_TAG:-latest}
     container_name: vantaCore-staging-api
@@ -87,6 +101,11 @@ services:
       JWT_EXPIRATION: ${JWT_EXPIRATION:-3600000}
       CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:?Set CREDENTIAL_ENCRYPTION_KEY in .env.staging}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Set CORS_ALLOWED_ORIGINS in .env.staging}
+      # Event publishing - see the rabbitmq service. Defaults keep it off.
+      MESSAGING_ENABLED: ${MESSAGING_ENABLED:-false}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-vantacore}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-}
     volumes:
       - ../../.data-staging/storage/:/var/vantacore/storage
 
