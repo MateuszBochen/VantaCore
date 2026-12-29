@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import vantaCore.connector.azureDevOps.mapping.MarkdownRenderer;
 import vantaCore.connector.azureDevOps.mapping.ProjectMapping.TypeMapping;
 import vantaCore.connector.azureDevOps.mapping.Ticket;
+import vantaCore.connector.azureDevOps.mapping.UnmappedTicketException;
 import vantaCore.connector.azureDevOps.mapping.WorkItemMapper;
 
 import java.util.Map;
@@ -15,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class WorkItemMapperTest {
 
     private static final UUID STATUS = UUID.randomUUID();
-    private static final TypeMapping TYPE = new TypeMapping("User Story", "Microsoft.VSTS.Scheduling.StoryPoints", Map.of(STATUS, "Active"));
+    private static final TypeMapping TYPE = new TypeMapping("User Story", "Microsoft.VSTS.Scheduling.StoryPoints", Map.of(STATUS, "Active"), "Removed");
 
     private final MarkdownRenderer markdown = new MarkdownRenderer();
     private final WorkItemMapper mapper = new WorkItemMapper(this.markdown);
@@ -39,7 +40,7 @@ class WorkItemMapperTest {
 
     @Test
     void refusesAStatusWithoutState() {
-        assertThatThrownBy(() -> this.mapper.toFields(ticket(UUID.randomUUID(), "Pay", 2), TYPE)).hasMessageContaining("SH-1");
+        assertThatThrownBy(() -> this.mapper.toFields(ticket(UUID.randomUUID(), "Pay", 2), TYPE)).isInstanceOf(UnmappedTicketException.class);
     }
 
     @Test
@@ -52,6 +53,6 @@ class WorkItemMapperTest {
     }
 
     private static Ticket ticket(UUID status, String title, Integer priority) {
-        return new Ticket(UUID.randomUUID(), "SH-1", UUID.randomUUID(), UUID.randomUUID(), status, title, "**now**", priority, 3);
+        return new Ticket(UUID.randomUUID(), "SH-1", UUID.randomUUID(), UUID.randomUUID(), status, null, title, "**now**", priority, 3, null, null, 0);
     }
 }

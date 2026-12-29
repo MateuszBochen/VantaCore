@@ -22,7 +22,7 @@ public class WorkItemMapper {
     public Map<String, Object> toFields(Ticket ticket, TypeMapping type) {
         String state = type.states().get(ticket.statusId());
         if (state == null) {
-            throw new IllegalStateException("The status " + ticket.statusId() + " of " + ticket.key() + " has no state in the mapping");
+            throw UnmappedTicketException.ofStatus(ticket);
         }
 
         Map<String, Object> fields = new LinkedHashMap<>();

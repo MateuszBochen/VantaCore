@@ -13,3 +13,4 @@ Api/.deploy/docker/.env
 Connectors/*/target/
 # Real configuration of a connector, next to its example
 Connectors/AzureDevOps/mirror.yml
+Connectors/AzureDevOps/.env

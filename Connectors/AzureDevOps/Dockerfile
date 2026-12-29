@@ -18,4 +18,6 @@ RUN mkdir -p /var/lib/azure-devops-mirror && chown mirror /var/lib/azure-devops-
 VOLUME /var/lib/azure-devops-mirror
 
 USER mirror
+# Unhealthy while events cannot be applied, or when a project no longer fits its mapping
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s CMD curl -fsS "http://localhost:${MIRROR_HTTP_PORT:-8080}/actuator/health" || exit 1
 ENTRYPOINT ["java", "-jar", "app.jar"]

@@ -15,6 +15,7 @@ import vantaCore.connector.azureDevOps.vantacore.VantaCoreProject.Status;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -63,6 +64,21 @@ public class MappingResolver {
         return mappings;
     }
 
+    /** Checks one project again, after its settings changed.
+     @throws RemoteException              when one of the applications cannot be used, which says nothing about the mapping
+     @throws InvalidMirrorConfigException when the mapping no longer fits */
+    public ProjectMapping resolve(MirrorConfig config, UUID projectId) {
+        MirrorConfig.Project project = config.projects().stream().filter(candidate -> candidate.id().equals(projectId)).findFirst().orElseThrow();
+        List<String> problems = new ArrayList<>();
+        VantaCoreProject source = this.vantaCore.getProject(config.vantacore(), projectId);
+        ProjectMapping mapping = new Resolution(project, source, this.azureDevOps.getWorkItemTypes(project.azure()), problems).resolve();
+        if (!problems.isEmpty()) {
+            throw new InvalidMirrorConfigException(problems);
+        }
+
+        return mapping;
+    }
+
     private static final class Resolution {
 
         private final MirrorConfig.Project config;
@@ -88,18 +104,22 @@ public class MappingResolver {
             Map<String, MirrorConfig.Type> types = normalizeKeys(this.config.types());
             Set<String> ignored = this.config.ignoredTypes().stream().map(Resolution::normalize).collect(Collectors.toSet());
             Map<UUID, ProjectMapping.TypeMapping> resolved = new HashMap<>();
+            Set<UUID> ignoredIds = new HashSet<>();
             for (IssueType issueType : this.source.issueTypes()) {
                 String name = normalize(issueType.name());
                 MirrorConfig.Type type = types.get(name);
                 if (type != null) {
                     resolveType(issueType, type, resolved);
-                } else if (!ignored.contains(name)) {
+                } else if (ignored.contains(name)) {
+                    ignoredIds.add(issueType.id());
+                } else {
                     problem("the issue type \"" + name + "\" is neither in types nor in ignoredTypes");
                 }
             }
 
             return new ProjectMapping(
-                this.source.id(), this.source.name(), this.config.azure(), Map.copyOf(resolved), this.config.onDelete(), normalizeEmails(this.config.users())
+                this.source.id(), this.source.name(), this.config.azure(), Map.copyOf(resolved), Set.copyOf(ignoredIds),
+                this.config.onDelete(), normalizeEmails(this.config.users())
             );
         }
 
@@ -113,8 +133,9 @@ public class MappingResolver {
             if (estimateField != null && !workItemType.fields().contains(estimateField)) {
                 problem("the work item type \"" + type.workItemType() + "\" has no field \"" + estimateField + "\"");
             }
+            String deletedState = type.deletedState() == null ? this.config.onDelete().state() : type.deletedState();
             if (this.config.onDelete().action() == DeleteAction.STATE) {
-                requireState(type.workItemType(), workItemType, this.config.onDelete().state(), "onDelete");
+                requireState(type.workItemType(), workItemType, deletedState, "deleted tickets");
             }
 
             Map<String, String> states = normalizeKeys(this.config.states());
@@ -130,7 +151,7 @@ public class MappingResolver {
                     resolvedStates.put(status.id(), state);
                 }
             }
-            resolved.put(issueType.id(), new ProjectMapping.TypeMapping(type.workItemType(), estimateField, Map.copyOf(resolvedStates)));
+            resolved.put(issueType.id(), new ProjectMapping.TypeMapping(type.workItemType(), estimateField, Map.copyOf(resolvedStates), deletedState));
         }
 
         // A type without a workflow can use every status of the project.

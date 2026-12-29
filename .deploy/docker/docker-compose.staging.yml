@@ -84,22 +84,6 @@ services:
     volumes:
       - ../../.data-staging/rabbitmq/:/var/lib/rabbitmq
 
-  # One-way mirror of tickets to Azure DevOps (Connectors/AzureDevOps) - opt-in, needs the
-  # "messaging" profile too, and Connectors/AzureDevOps/mirror.yml (copy mirror.example.yml).
-  azure-devops-mirror:
-    image: vantacore-azure-devops-mirror:${MIRROR_IMAGE_TAG:-latest}
-    container_name: vantaCore-staging-azure-devops-mirror
-    # Synchronization isn't there yet: it checks the configuration, declares its queues and ends.
-    restart: "no"
-    profiles: ["azure-devops-mirror"]
-    environment:
-      RABBITMQ_DSN: amqp://${RABBITMQ_USERNAME:-vantacore}:${RABBITMQ_PASSWORD:-}@rabbitmq:5672
-      VANTACORE_TOKEN: ${MIRROR_VANTACORE_TOKEN:-}
-      AZURE_DEVOPS_TOKEN: ${MIRROR_AZURE_DEVOPS_TOKEN:-}
-    volumes:
-      - ../../Connectors/AzureDevOps/mirror.yml:/etc/azure-devops-mirror/mirror.yml:ro
-      - azure-devops-mirror:/var/lib/azure-devops-mirror
-
   api:
     image: vantacore-api:${API_IMAGE_TAG:-latest}
     container_name: vantaCore-staging-api
@@ -155,6 +139,3 @@ services:
       - ./Caddyfile.staging:/etc/caddy/Caddyfile:ro
       - ../../.data-staging/caddy/data:/data
       - ../../.data-staging/caddy/config:/config
-
-volumes:
-  azure-devops-mirror:

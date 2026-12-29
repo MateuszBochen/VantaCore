@@ -1,0 +1,38 @@
+# The Azure DevOps mirror, next to a running VantaCore. Step by step: docs/user-guide.md
+#
+#   cp .env.example .env                      # the two tokens
+#   cp mirror.example.yml mirror.yml          # what to mirror and how
+#   docker compose up -d --build
+name: vantacore-azure-devops-mirror
+
+services:
+  mirror:
+    build: .
+    image: vantacore-azure-devops-mirror:${MIRROR_IMAGE_TAG:-latest}
+    container_name: vantaCore-azure-devops-mirror
+    # Also continues after an outage: what is already mirrored is skipped at the next start.
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DSN: ${RABBITMQ_DSN:-amqp://vantacore:vantacore@rabbitmq:5672}
+      VANTACORE_TOKEN: ${VANTACORE_TOKEN:?Set VANTACORE_TOKEN in .env}
+      AZURE_DEVOPS_TOKEN: ${AZURE_DEVOPS_TOKEN:?Set AZURE_DEVOPS_TOKEN in .env}
+      MIRROR_FOLLOW_EVENTS: ${MIRROR_FOLLOW_EVENTS:-true}
+    volumes:
+      - type: bind
+        source: ./mirror.yml
+        target: /etc/azure-devops-mirror/mirror.yml
+        read_only: true
+        # Without the file, fail instead of mounting an empty directory
+        bind: { create_host_path: false }
+      # Which ticket has which work item. When it is lost, every work item is created again.
+      - state:/var/lib/azure-devops-mirror
+    networks: [vantacore]
+
+networks:
+  # The network of VantaCore, where "api" and "rabbitmq" are found
+  vantacore:
+    external: true
+    name: ${VANTACORE_NETWORK:-docker_default}
+
+volumes:
+  state:

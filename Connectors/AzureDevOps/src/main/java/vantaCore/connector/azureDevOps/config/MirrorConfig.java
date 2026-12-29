@@ -12,7 +12,8 @@ public record MirrorConfig(VantaCore vantacore, List<Project> projects) {
         projects = projects == null ? List.of() : List.copyOf(projects);
     }
 
-    public record VantaCore(String baseUrl, Secret accessToken) {
+    /** serviceUser: e-mail of the account made for the mirror, whose own changes are not mirrored; null for none */
+    public record VantaCore(String baseUrl, Secret accessToken, String serviceUser) {
     }
 
     /**
@@ -41,8 +42,11 @@ public record MirrorConfig(VantaCore vantacore, List<Project> projects) {
     public record Azure(String organizationUrl, String project, Secret accessToken) {
     }
 
-    /** estimateField: reference name of the field that gets the estimate, none by default */
-    public record Type(String workItemType, String estimateField, Map<String, String> states) {
+    /**
+     * estimateField: reference name of the field that gets the estimate, none by default
+     * deletedState: replaces onDelete.state for this type, as not every type has the same states
+     */
+    public record Type(String workItemType, String estimateField, Map<String, String> states, String deletedState) {
         public Type {
             states = states == null ? Map.of() : states;
         }

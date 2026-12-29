@@ -3,6 +3,8 @@ vantacore:
   baseUrl: http://api
   # Personal access token of a user made for the mirror, who can view the projects below
   accessToken: ${VANTACORE_TOKEN}
+  # Optional: e-mail of that user, whose own changes are then not mirrored. Never the account of a person.
+  # serviceUser: azure-mirror@example.com
 
 projects:
     # Id of the VantaCore project, visible in the address of its pages
@@ -24,6 +26,8 @@ projects:
         # Optional: only the statuses that differ from "states" below
         states:
           Tested: Resolved
+        # Optional: replaces onDelete.state below, for a type that has no such state
+        deletedState: Closed
     # Issue types that must not be mirrored. Every type has to be here or in "types".
     ignoredTypes: [Epic]
 

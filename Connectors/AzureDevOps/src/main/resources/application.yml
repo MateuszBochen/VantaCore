@@ -2,22 +2,41 @@ spring:
   application:
     name: azure-devops-mirror
   main:
-    web-application-type: none
     banner-mode: "off"
   datasource:
-    url: jdbc:h2:file:${MIRROR_STATE_DIR:/var/lib/azure-devops-mirror}/state
+    # AUTO_SERVER: messenger:failed:retry opens it from a second process, next to the running mirror
+    url: jdbc:h2:file:${MIRROR_STATE_DIR:/var/lib/azure-devops-mirror}/state;AUTO_SERVER=TRUE
     username: sa
     password: ""
 
 mirror:
   # What to mirror and how - see mirror.example.yml
   config-file: ${MIRROR_CONFIG:/etc/azure-devops-mirror/mirror.yml}
+  # false: mirror every ticket once, then end
+  follow-events: ${MIRROR_FOLLOW_EVENTS:true}
+
+server:
+  port: ${MIRROR_HTTP_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: always
 
 messenger:
   failure-transport: failed
+  # An event delivered again, after a crash or a look at it in the RabbitMQ UI, is safe to apply right away.
+  reject-redelivered-messages: false
   transports:
     events:
       dsn: ${RABBITMQ_DSN:amqp://vantacore:vantacore@rabbitmq:5672}
+      serializer: vantaCoreEventSerializer
+      # 5 s, 10 s, 20 s... An event waits as long as an outage takes, max-retries is for unexpected errors.
+      retry-strategy: { max-retries: 3, delay: 5s, multiplier: 2, max-delay: 5m }
       options:
         # Same declaration as VantaCore's (RabbitMqMessagingConfig), so either side can start first.
         exchange: { name: "${MESSAGING_EXCHANGE:vantacore.events}", type: topic }
