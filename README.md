@@ -190,6 +190,9 @@ RabbitMQ management UI: http://localhost:15672 (`vantacore` / `vantacore`).
 > the broker and use TLS when it isn't on a private network. Secrets (passwords, tokens, webhook
 > secrets) are never included.
 
+A first consumer, a one-way mirror of tickets to Azure DevOps, is being built in
+[Connectors/AzureDevOps](Connectors/AzureDevOps/README.md).
+
 ## Connecting an AI assistant (MCP)
 
 VantaCore exposes an [MCP](https://modelcontextprotocol.io) server over Streamable HTTP:
@@ -213,6 +216,7 @@ claude mcp add --transport http vantacore https://<DOMAIN>/api/mcp \
 ```
 Api/              Spring Boot backend
 Front/            React frontend
+Connectors/       Separate services that consume VantaCore's events
 .deploy/docker/   Docker Compose files (dev + staging), Caddyfile, image build script
 ```
 

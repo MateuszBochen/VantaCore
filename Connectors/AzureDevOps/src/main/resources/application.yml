@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: azure-devops-mirror
+  main:
+    web-application-type: none
+    banner-mode: "off"
+  datasource:
+    url: jdbc:h2:file:${MIRROR_STATE_DIR:/var/lib/azure-devops-mirror}/state
+    username: sa
+    password: ""
+
+mirror:
+  # What to mirror and how - see mirror.example.yml
+  config-file: ${MIRROR_CONFIG:/etc/azure-devops-mirror/mirror.yml}
+
+messenger:
+  failure-transport: failed
+  transports:
+    events:
+      dsn: ${RABBITMQ_DSN:amqp://vantacore:vantacore@rabbitmq:5672}
+      options:
+        # Same declaration as VantaCore's (RabbitMqMessagingConfig), so either side can start first.
+        exchange: { name: "${MESSAGING_EXCHANGE:vantacore.events}", type: topic }
+        queues:
+          azure-devops-mirror: { binding_keys: ["ticket.#", "project.#"] }
+        delay: { exchange_name: azure-devops-mirror.delays }
+    # The dead letter queue: events that failed for good, kept for inspection and retry
+    failed:
+      dsn: ${RABBITMQ_DSN:amqp://vantacore:vantacore@rabbitmq:5672}
+      options:
+        exchange: { name: azure-devops-mirror.failed }
+        queues:
+          # brackets: Spring would split the name at the dot
+          "[azure-devops-mirror.failed]": { durable: true }
+        delay: { exchange_name: azure-devops-mirror.delays }
+
+logging:
+  level:
+    root: INFO
+    # connection pool and migration chatter
+    com.zaxxer.hikari: WARN
+    org.flywaydb: WARN

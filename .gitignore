@@ -9,3 +9,7 @@ Api/.deploy/docker/.env
 .data/
 .data-staging/
 .deploy/docker/.env.production
+
+Connectors/*/target/
+# Real configuration of a connector, next to its example
+Connectors/AzureDevOps/mirror.yml

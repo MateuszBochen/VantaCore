@@ -1,0 +1,44 @@
+# Copy to mirror.yml and adjust. ${VARIABLES} come from the environment: keep the tokens there.
+vantacore:
+  baseUrl: http://api
+  # Personal access token of a user made for the mirror, who can view the projects below
+  accessToken: ${VANTACORE_TOKEN}
+
+projects:
+    # Id of the VantaCore project, visible in the address of its pages
+  - id: 00000000-0000-0000-0000-000000000000
+    azure:
+      organizationUrl: https://dev.azure.com/my-organization
+      project: My project
+      # Personal access token with the scope "Work Items (Read & write)"
+      accessToken: ${AZURE_DEVOPS_TOKEN}
+
+    # VantaCore issue type -> work item type
+    types:
+      Story:
+        workItemType: User Story
+        # Optional: the field that gets the estimate
+        estimateField: Microsoft.VSTS.Scheduling.StoryPoints
+      Bug:
+        workItemType: Bug
+        # Optional: only the statuses that differ from "states" below
+        states:
+          Tested: Resolved
+    # Issue types that must not be mirrored. Every type has to be here or in "types".
+    ignoredTypes: [Epic]
+
+    # VantaCore status -> work item state
+    states:
+      New: New
+      In progress: Active
+      Tested: Active
+      Done: Closed
+
+    # Work item of a deleted ticket. "state" (default) moves it to the given state, "delete" deletes it.
+    onDelete:
+      action: state
+      state: Removed
+
+    # Only the people whose e-mail is not the same in both applications
+    users:
+      jan@example.com: jan.kowalski@example.org

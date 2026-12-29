@@ -14,6 +14,7 @@ set -euo pipefail
 #   ./build.sh                    # builds api + front, tag = git short SHA (fallback: latest)
 #   ./build.sh api                # builds only the api image
 #   ./build.sh front               # builds only the front image
+#   ./build.sh azure-devops-mirror # builds only the Azure DevOps mirror (not part of "all")
 #   ./build.sh front v1.2.3        # explicit tag
 #   API_HOST=https://api.staging.vantacore.example ./build.sh front   # only if front/api are split origins
 
@@ -50,6 +51,18 @@ build_front() {
   echo "Built ${image_name}:${tag} (also tagged ${image_name}:latest)"
 }
 
+build_azure_devops_mirror() {
+  local tag="${1:-$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo latest)}"
+  local image_name="${MIRROR_IMAGE_NAME:-vantacore-azure-devops-mirror}"
+
+  echo "Building ${image_name}:${tag} (context: ${REPO_ROOT}/Connectors/AzureDevOps)"
+  docker build \
+    -t "${image_name}:${tag}" \
+    -t "${image_name}:latest" \
+    "$REPO_ROOT/Connectors/AzureDevOps"
+  echo "Built ${image_name}:${tag} (also tagged ${image_name}:latest)"
+}
+
 TARGET="${1:-all}"
 TAG="${2:-}"
 
@@ -60,12 +73,15 @@ case "$TARGET" in
   front)
     build_front "$TAG"
     ;;
+  azure-devops-mirror)
+    build_azure_devops_mirror "$TAG"
+    ;;
   all)
     build_api "$TAG"
     build_front "$TAG"
     ;;
   *)
-    echo "Unknown target: ${TARGET} (expected api|front|all)" >&2
+    echo "Unknown target: ${TARGET} (expected api|front|azure-devops-mirror|all)" >&2
     exit 1
     ;;
 esac
