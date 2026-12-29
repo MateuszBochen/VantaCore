@@ -3,16 +3,15 @@ package vantaCore.application.shared.infrastructure.middleware;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import org.springframework.stereotype.Service;
-import vantaCore.application.messageBus.Envelope;
-import vantaCore.application.messageBus.middleware.middlewareStack.MiddlewareStackInterface;
+import io.github.mateuszbochen.messenger.Envelope;
+import io.github.mateuszbochen.messenger.middleware.Middleware;
+import io.github.mateuszbochen.messenger.middleware.MiddlewareStack;
 import vantaCore.application.shared.application.dto.Notification;
 import vantaCore.application.shared.application.dto.NotificationCollection;
-import vantaCore.application.shared.domain.bus.middleware.CommandMiddlewareInterface;
-import vantaCore.application.shared.domain.bus.middleware.QueryMiddlewareInterface;
 import java.util.Set;
 
 @Service
-public class ValidationMiddleware implements CommandMiddlewareInterface, QueryMiddlewareInterface {
+public class ValidationMiddleware implements Middleware {
 
     private final Validator validator;
 
@@ -21,7 +20,7 @@ public class ValidationMiddleware implements CommandMiddlewareInterface, QueryMi
     }
 
     @Override
-    public Envelope<Object, Object> handle(Envelope<Object, Object> envelope, MiddlewareStackInterface stack) throws Exception {
+    public Envelope handle(Envelope envelope, MiddlewareStack stack) {
 
         Object message = envelope.getMessage();
 
@@ -31,7 +30,7 @@ public class ValidationMiddleware implements CommandMiddlewareInterface, QueryMi
             this.formatErrors(violations);
         }
 
-        return stack.next(envelope);
+        return stack.next().handle(envelope, stack);
     }
 
     private void formatErrors(Set<ConstraintViolation<Object>> violations) {

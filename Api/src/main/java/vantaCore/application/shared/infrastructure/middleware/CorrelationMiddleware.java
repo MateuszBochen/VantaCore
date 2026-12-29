@@ -1,11 +1,10 @@
 package vantaCore.application.shared.infrastructure.middleware;
 
 import org.springframework.stereotype.Service;
-import vantaCore.application.messageBus.Envelope;
-import vantaCore.application.messageBus.middleware.middlewareStack.MiddlewareStackInterface;
+import io.github.mateuszbochen.messenger.Envelope;
+import io.github.mateuszbochen.messenger.middleware.Middleware;
+import io.github.mateuszbochen.messenger.middleware.MiddlewareStack;
 import vantaCore.application.shared.application.event.envelope.EventCorrelationContext;
-import vantaCore.application.shared.domain.bus.middleware.CommandMiddlewareInterface;
-import vantaCore.application.shared.domain.bus.middleware.QueryMiddlewareInterface;
 
 import java.util.UUID;
 
@@ -13,14 +12,14 @@ import java.util.UUID;
  update's per-ticket commands, commands dispatched from event handlers) see one already open and
  inherit it. See EventCorrelationContext. */
 @Service
-public class CorrelationMiddleware implements CommandMiddlewareInterface, QueryMiddlewareInterface {
+public class CorrelationMiddleware implements Middleware {
 
     @Override
-    public Envelope<Object, Object> handle(Envelope<Object, Object> envelope, MiddlewareStackInterface stack) throws Exception {
+    public Envelope handle(Envelope envelope, MiddlewareStack stack) {
         if (EventCorrelationContext.correlationId().isPresent()) {
-            return stack.next(envelope);
+            return stack.next().handle(envelope, stack);
         }
 
-        return EventCorrelationContext.call(UUID.randomUUID(), null, () -> stack.next(envelope));
+        return EventCorrelationContext.call(UUID.randomUUID(), null, () -> stack.next().handle(envelope, stack));
     }
 }

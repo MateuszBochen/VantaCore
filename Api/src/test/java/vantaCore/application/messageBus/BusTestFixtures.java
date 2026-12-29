@@ -17,6 +17,10 @@ import vantaCore.application.shared.application.event.envelope.EventEnvelopeSink
 import vantaCore.application.shared.application.event.envelope.EventPayload;
 import vantaCore.application.shared.application.event.envelope.ExternalEventMapperInterface;
 import vantaCore.application.shared.application.event.envelope.ExternalEventMapping;
+import vantaCore.application.shared.application.query.Item;
+import vantaCore.application.shared.application.query.QueryHandlerInterface;
+import vantaCore.application.shared.application.dto.Notification;
+import vantaCore.application.shared.application.dto.NotificationCollection;
 import vantaCore.application.shared.domain.bus.NotTransactional;
 import vantaCore.application.shared.domain.event.NoDomainEvent;
 
@@ -27,8 +31,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 
 /** Test-only messages, handlers and sinks registered into the real buses for MessageBusIntegrationTest.
- Handlers are plain classes implementing the handler interface directly - HandlerMiddleware /
- EventHandlerMiddleware resolve the message type from the class's generic interface. */
+ Handlers are plain classes implementing the handler interface directly - the bus resolves the message
+ type from the class's generic interface. */
 @TestConfiguration
 public class BusTestFixtures {
 
@@ -122,6 +126,13 @@ public class BusTestFixtures {
     }
 
     public record OrchestrationWasRun(UUID okId) {
+    }
+
+    public record EchoQuery(String text) {
+    }
+
+    /** Two listeners fail for this event, the first one with a client error. */
+    public record RejectedEvent(String note) {
     }
 
     // --- handlers -----------------------------------------------------------------------------
@@ -334,6 +345,30 @@ public class BusTestFixtures {
         }
     }
 
+    public static final class EchoQueryHandler implements QueryHandlerInterface<EchoQuery, Item<String>> {
+        @Override
+        public Item<String> handle(EchoQuery query) {
+            return Item.fromPayload("echo", query.text());
+        }
+    }
+
+    public static final class RejectingListener implements EventHandlerInterface<RejectedEvent> {
+        @Override
+        public Void handle(RejectedEvent event) {
+            NotificationCollection notifications = new NotificationCollection();
+            notifications.append(new Notification("note", event.note(), true));
+            notifications.assertAllowed();
+            return null;
+        }
+    }
+
+    public static final class BrokenListener implements EventHandlerInterface<RejectedEvent> {
+        @Override
+        public Void handle(RejectedEvent event) {
+            throw new IllegalStateException("second failure");
+        }
+    }
+
     /** Maps the fixture events so envelopes (and therefore correlation/causation) are built for them. */
     public static final class FixtureEventMapper implements ExternalEventMapperInterface {
         @Override
@@ -353,6 +388,21 @@ public class BusTestFixtures {
     }
 
     // --- beans --------------------------------------------------------------------------------
+
+    @Bean
+    EchoQueryHandler busTestEchoQueryHandler() {
+        return new EchoQueryHandler();
+    }
+
+    @Bean
+    RejectingListener busTestARejectingListener() {
+        return new RejectingListener();
+    }
+
+    @Bean
+    BrokenListener busTestBrokenListener() {
+        return new BrokenListener();
+    }
 
     @Bean
     Journal busTestJournal() {

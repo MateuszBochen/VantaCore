@@ -2,7 +2,7 @@ package vantaCore.application.shared.application.event;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.concurrent.Callable;
+import java.util.function.Supplier;
 
 /** Counts the domain events dispatched while a command/query is being handled, so
  RequireDomainEventMiddleware can tell whether it raised any.
@@ -42,12 +42,12 @@ public final class DomainEventRecorder {
     }
 
     /** Runs action in a new frame and returns what was recorded during it. */
-    public static <T> Recorded<T> record(Callable<T> action) throws Exception {
+    public static <T> Recorded<T> record(Supplier<T> action) {
         Frame frame = new Frame();
         Deque<Frame> frames = FRAMES.get();
         frames.push(frame);
         try {
-            T result = action.call();
+            T result = action.get();
             return new Recorded<>(result, frame.eventCount, frame.nothingChanged);
         } finally {
             frames.pop();

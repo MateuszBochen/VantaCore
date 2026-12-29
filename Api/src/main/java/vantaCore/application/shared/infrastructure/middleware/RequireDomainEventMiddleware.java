@@ -4,11 +4,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import vantaCore.application.messageBus.Envelope;
-import vantaCore.application.messageBus.middleware.middlewareStack.MiddlewareStackInterface;
+import io.github.mateuszbochen.messenger.Envelope;
+import io.github.mateuszbochen.messenger.middleware.Middleware;
+import io.github.mateuszbochen.messenger.middleware.MiddlewareStack;
 import vantaCore.application.shared.application.event.DomainEventRecorder;
-import vantaCore.application.shared.domain.bus.middleware.CommandMiddlewareInterface;
-import vantaCore.application.shared.domain.bus.middleware.QueryMiddlewareInterface;
 import vantaCore.application.shared.domain.event.NoDomainEvent;
 import vantaCore.application.shared.domain.event.StateChanging;
 
@@ -21,7 +20,7 @@ import vantaCore.application.shared.domain.event.StateChanging;
  anything else logs an error and lets the request succeed (never break production). A command that
  throws isn't checked - it changed nothing. */
 @Service
-public class RequireDomainEventMiddleware implements CommandMiddlewareInterface, QueryMiddlewareInterface {
+public class RequireDomainEventMiddleware implements Middleware {
 
     private static final Logger log = LoggerFactory.getLogger(RequireDomainEventMiddleware.class);
 
@@ -32,13 +31,13 @@ public class RequireDomainEventMiddleware implements CommandMiddlewareInterface,
     }
 
     @Override
-    public Envelope<Object, Object> handle(Envelope<Object, Object> envelope, MiddlewareStackInterface stack) throws Exception {
+    public Envelope handle(Envelope envelope, MiddlewareStack stack) {
         Class<?> messageClass = envelope.getMessage().getClass();
         if (!mustRaiseEvent(messageClass)) {
-            return stack.next(envelope);
+            return stack.next().handle(envelope, stack);
         }
 
-        DomainEventRecorder.Recorded<Envelope<Object, Object>> recorded = DomainEventRecorder.record(() -> stack.next(envelope));
+        DomainEventRecorder.Recorded<Envelope> recorded = DomainEventRecorder.record(() -> stack.next().handle(envelope, stack));
 
         if (recorded.eventCount() == 0 && !recorded.nothingChanged()) {
             String message = messageClass.getName() + " changed state without dispatching any domain event - dispatch one, "

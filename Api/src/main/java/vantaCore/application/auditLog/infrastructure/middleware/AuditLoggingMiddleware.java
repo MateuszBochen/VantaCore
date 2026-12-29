@@ -13,13 +13,13 @@ import vantaCore.application.auditLog.domain.AuditAction;
 import vantaCore.application.auditLog.domain.AuditLogEntry;
 import vantaCore.application.auditLog.domain.AuditLogEntry.FieldDiff;
 import vantaCore.application.auditLog.domain.repository.AuditLogEntryRepositoryInterface;
-import vantaCore.application.messageBus.Envelope;
-import vantaCore.application.messageBus.middleware.middlewareStack.MiddlewareStackInterface;
+import io.github.mateuszbochen.messenger.Envelope;
+import io.github.mateuszbochen.messenger.middleware.Middleware;
+import io.github.mateuszbochen.messenger.middleware.MiddlewareStack;
 import vantaCore.application.shared.domain.audit.AuditResourceType;
 import vantaCore.application.shared.domain.audit.AuditSnapshotProviderInterface;
 import vantaCore.application.shared.domain.audit.Audited;
 import vantaCore.application.shared.domain.audit.AuditableCommand;
-import vantaCore.application.shared.domain.bus.middleware.CommandMiddlewareInterface;
 import vantaCore.application.user.domain.UserAggregate;
 import vantaCore.application.user.domain.repository.UserAggregateRepositoryInterface;
 import vantaCore.application.user.domain.vo.UserId;
@@ -37,12 +37,12 @@ import java.util.UUID;
  interceptor" ADR on the Audit Log sub-project for why. Runs regardless of its position relative to
  ValidationMiddleware/ResourceAuthorizationMiddleware in the injected middleware list: an audit entry
  is only ever persisted after stack.next() returns without throwing, which only happens once the
- whole downstream chain - including the actual handler, since HandlerMiddleware is always last -
+ whole downstream chain - including the actual handler, since the handlers always run last -
  completed successfully. Deliberately best-effort: a bug in snapshot loading/diffing/persisting must
  never fail the real mutation it's observing, so everything after the "before" snapshot is wrapped
  and only logged on failure. */
 @Service
-public class AuditLoggingMiddleware implements CommandMiddlewareInterface {
+public class AuditLoggingMiddleware implements Middleware {
 
     private static final Logger log = LoggerFactory.getLogger(AuditLoggingMiddleware.class);
 
@@ -68,12 +68,12 @@ public class AuditLoggingMiddleware implements CommandMiddlewareInterface {
     }
 
     @Override
-    public Envelope<Object, Object> handle(Envelope<Object, Object> envelope, MiddlewareStackInterface stack) throws Exception {
+    public Envelope handle(Envelope envelope, MiddlewareStack stack) {
         Object message = envelope.getMessage();
         Audited annotation = message.getClass().getAnnotation(Audited.class);
 
         if (annotation == null || !(message instanceof AuditableCommand auditable)) {
-            return stack.next(envelope);
+            return stack.next().handle(envelope, stack);
         }
 
         AuditResourceType resourceType = annotation.value();
@@ -82,12 +82,12 @@ public class AuditLoggingMiddleware implements CommandMiddlewareInterface {
         UUID projectId = auditable.getAuditProjectId();
 
         if (provider == null || resourceId == null || projectId == null) {
-            return stack.next(envelope);
+            return stack.next().handle(envelope, stack);
         }
 
         Map<String, Object> before = loadSnapshotSafely(provider, projectId, resourceId);
 
-        Envelope<Object, Object> result = stack.next(envelope);
+        Envelope result = stack.next().handle(envelope, stack);
 
         try {
             Map<String, Object> after = loadSnapshotSafely(provider, projectId, resourceId);

@@ -2,7 +2,7 @@ package vantaCore.application.shared.application.event.envelope;
 
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.Callable;
+import java.util.function.Supplier;
 
 /** Thread-bound correlation/causation for event envelopes.
 
@@ -47,11 +47,11 @@ public final class EventCorrelationContext {
     }
 
     /** Runs action with the given correlation and causation - used around an event's handlers. */
-    public static <T> T call(UUID correlationId, UUID causationId, Callable<T> action) throws Exception {
+    public static <T> T call(UUID correlationId, UUID causationId, Supplier<T> action) {
         Scope previous = CURRENT.get();
         CURRENT.set(new Scope(correlationId, causationId));
         try {
-            return action.call();
+            return action.get();
         } finally {
             restore(previous);
         }

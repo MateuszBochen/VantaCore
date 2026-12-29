@@ -7,7 +7,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.concurrent.Executor;
 
-/** Dedicated pool for AsyncEvent-routed events (EventHandlerMiddleware) - deliberately not Spring
+/** Dedicated pool for AsyncEvent-routed events (AsyncEventMiddleware) - deliberately not Spring
  Boot's default "applicationTaskExecutor" auto-configured bean, so this stays isolated from
  whatever else might reach for @Async/a generic executor later; thread names are prefixed to make
  it obvious in logs/thread dumps what's running on them. Small and bounded - today's only user is

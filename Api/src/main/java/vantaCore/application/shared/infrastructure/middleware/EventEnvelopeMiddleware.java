@@ -1,12 +1,12 @@
 package vantaCore.application.shared.infrastructure.middleware;
 
 import org.springframework.stereotype.Service;
-import vantaCore.application.messageBus.Envelope;
-import vantaCore.application.messageBus.middleware.middlewareStack.MiddlewareStackInterface;
+import io.github.mateuszbochen.messenger.Envelope;
+import io.github.mateuszbochen.messenger.middleware.Middleware;
+import io.github.mateuszbochen.messenger.middleware.MiddlewareStack;
 import vantaCore.application.shared.application.event.envelope.EventCorrelationContext;
 import vantaCore.application.shared.application.event.envelope.EventEnvelope;
 import vantaCore.application.shared.application.event.envelope.EventEnvelopeSinkInterface;
-import vantaCore.application.shared.domain.bus.middleware.EventMiddlewareInterface;
 import vantaCore.application.shared.infrastructure.event.EventEnvelopeFactory;
 
 import java.util.List;
@@ -17,10 +17,9 @@ import java.util.Optional;
  handlers with this event as the causation - so commands its synchronous handlers dispatch produce
  events that point back to it.
 
- A middleware rather than a catch-all EventHandlerInterface: EventHandlerMiddleware routes by the
- event's exact class, so a handler of Object would never be called. */
+ A middleware rather than a catch-all event handler: it has to wrap the handlers, not run next to them. */
 @Service
-public class EventEnvelopeMiddleware implements EventMiddlewareInterface {
+public class EventEnvelopeMiddleware implements Middleware {
 
     private final EventEnvelopeFactory envelopeFactory;
     private final List<EventEnvelopeSinkInterface> sinks;
@@ -31,16 +30,16 @@ public class EventEnvelopeMiddleware implements EventMiddlewareInterface {
     }
 
     @Override
-    public Envelope<Object, Object> handle(Envelope<Object, Object> envelope, MiddlewareStackInterface stack) throws Exception {
+    public Envelope handle(Envelope envelope, MiddlewareStack stack) {
         // Some mappings read the database (e.g. a comment's projectId) - don't pay for envelopes
         // nobody receives.
         if (this.sinks.isEmpty()) {
-            return stack.next(envelope);
+            return stack.next().handle(envelope, stack);
         }
 
         Optional<EventEnvelope> eventEnvelope = this.envelopeFactory.build(envelope.getMessage());
         if (eventEnvelope.isEmpty()) {
-            return stack.next(envelope);
+            return stack.next().handle(envelope, stack);
         }
 
         EventEnvelope built = eventEnvelope.get();
@@ -48,6 +47,6 @@ public class EventEnvelopeMiddleware implements EventMiddlewareInterface {
             sink.accept(built);
         }
 
-        return EventCorrelationContext.call(built.correlationId(), built.eventId(), () -> stack.next(envelope));
+        return EventCorrelationContext.call(built.correlationId(), built.eventId(), () -> stack.next().handle(envelope, stack));
     }
 }

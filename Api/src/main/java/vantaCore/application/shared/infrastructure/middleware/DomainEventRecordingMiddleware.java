@@ -1,21 +1,21 @@
 package vantaCore.application.shared.infrastructure.middleware;
 
 import org.springframework.stereotype.Service;
-import vantaCore.application.messageBus.Envelope;
-import vantaCore.application.messageBus.middleware.middlewareStack.MiddlewareStackInterface;
+import io.github.mateuszbochen.messenger.Envelope;
+import io.github.mateuszbochen.messenger.middleware.Middleware;
+import io.github.mateuszbochen.messenger.middleware.MiddlewareStack;
 import vantaCore.application.shared.application.event.DomainEventRecorder;
-import vantaCore.application.shared.domain.bus.middleware.EventMiddlewareInterface;
 
 /** Counts every dispatched event towards the commands/queries currently being handled on this
  thread - see DomainEventRecorder / RequireDomainEventMiddleware. Independent of envelope building,
  which is skipped when no sink is registered. */
 @Service
-public class DomainEventRecordingMiddleware implements EventMiddlewareInterface {
+public class DomainEventRecordingMiddleware implements Middleware {
 
     @Override
-    public Envelope<Object, Object> handle(Envelope<Object, Object> envelope, MiddlewareStackInterface stack) throws Exception {
+    public Envelope handle(Envelope envelope, MiddlewareStack stack) {
         DomainEventRecorder.recordEvent();
 
-        return stack.next(envelope);
+        return stack.next().handle(envelope, stack);
     }
 }

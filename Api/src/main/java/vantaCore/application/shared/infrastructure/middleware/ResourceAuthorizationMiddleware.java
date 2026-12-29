@@ -1,15 +1,14 @@
 package vantaCore.application.shared.infrastructure.middleware;
 
 import org.springframework.stereotype.Service;
-import vantaCore.application.messageBus.Envelope;
-import vantaCore.application.messageBus.middleware.middlewareStack.MiddlewareStackInterface;
+import io.github.mateuszbochen.messenger.Envelope;
+import io.github.mateuszbochen.messenger.middleware.Middleware;
+import io.github.mateuszbochen.messenger.middleware.MiddlewareStack;
 import vantaCore.application.shared.domain.accessControl.RequiresResource;
-import vantaCore.application.shared.domain.bus.middleware.CommandMiddlewareInterface;
-import vantaCore.application.shared.domain.bus.middleware.QueryMiddlewareInterface;
 import vantaCore.application.shared.infrastructure.security.ResourceAuthorizationChecker;
 
 @Service
-public class ResourceAuthorizationMiddleware implements CommandMiddlewareInterface, QueryMiddlewareInterface {
+public class ResourceAuthorizationMiddleware implements Middleware {
 
     private final ResourceAuthorizationChecker checker;
 
@@ -18,13 +17,13 @@ public class ResourceAuthorizationMiddleware implements CommandMiddlewareInterfa
     }
 
     @Override
-    public Envelope<Object, Object> handle(Envelope<Object, Object> envelope, MiddlewareStackInterface stack) throws Exception {
+    public Envelope handle(Envelope envelope, MiddlewareStack stack) {
         RequiresResource annotation = envelope.getMessage().getClass().getAnnotation(RequiresResource.class);
 
         if (annotation != null) {
             this.checker.assertGranted(annotation.value());
         }
 
-        return stack.next(envelope);
+        return stack.next().handle(envelope, stack);
     }
 }

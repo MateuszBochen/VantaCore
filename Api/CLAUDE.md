@@ -1,8 +1,10 @@
 # VantaCore API — architecture guide
 
 Spring Boot 3.3.4 / Java 21 backend. Package root: `vantaCore`. DDD-flavored CQRS: writes go through a
-command bus, reads/anything-returning-data go through a query bus. Both buses are custom (not a library),
-built on a shared middleware pipeline in `vantaCore.application.messageBus`.
+command bus, reads/anything-returning-data go through a query bus. The buses come from
+[messenger-java](https://github.com/MateuszBochen/messenger-java) (`messenger-spring-boot-starter`, a port of
+Symfony Messenger); the application only depends on its own ports (`CommandBusInterface`,
+`QueryBusInterface`, `EventBusInterface`), implemented in `shared/infrastructure/bus`.
 
 Note the existing package name `appliaction` (typo) under each module, e.g.
 `vantaCore.application.user.appliaction.*`. It's already used throughout the codebase — keep using it for
@@ -59,13 +61,15 @@ REST controllers live outside the module, under `vantaCore.ui.http.rest.controll
   - Dispatched via `QueryBusInterface.ask(query)` (returns `R`).
   - Example: `LoginQuery` / `LoginQueryHandler` → `Item<LoginResult>`.
 
-Both buses are built the same way: a list of Spring-injected middlewares (marker interfaces
-`CommandMiddlewareInterface` / `QueryMiddlewareInterface`, both extending `MiddlewareInterface`) plus a list
-of handlers, assembled by `MessageBusFactory` into a `MessageBus`. `HandlerMiddleware` is always appended
-last and dispatches to the handler matching the message's runtime class (via reflection over the handler's
-generic interface — one handler per message type).
+The buses and their middleware are configured under `messenger.buses` in `application.yml`
+(`command-bus`, `query-bus`, `event-bus`). **A middleware implements the library's `Middleware`, and runs only
+on the buses that list its bean name there, in that order** - declaring the bean is not enough. Handlers need
+no registration: the handler interfaces extend the library's `MessageHandler`, so any such bean is found by
+its generic message type. A command/query must have exactly one handler, otherwise dispatching it throws.
+The library does not tie a handler to a bus, so dispatch a command only through `CommandBusInterface`
+(another bus would run it without the audit log).
 
-`ValidationMiddleware` implements **both** middleware marker interfaces so it runs on every command and
+`ValidationMiddleware` is listed on both `command-bus` and `query-bus`, so it runs on every command and
 every query. It runs jakarta `Validator` against the message object, so `@Valid @NotNull` on the wrapped
 request field (see below) is what actually triggers bean validation.
 
@@ -91,13 +95,10 @@ When a command handler in one module needs to trigger behavior in **another** mo
 not just a read), don't inject that other module's repository/service/aggregate directly. Publish a
 domain event instead, and let an event handler living in the *owning* module react to it.
 
-- **Event bus** — a third bus (`EventBusInterface.dispatch(event)`), structurally identical to
-  Command/QueryBus (same `Envelope`/`MiddlewareStack`/marker-interface pipeline via
-  `EventMiddlewareInterface`), but its terminal stage (`EventHandlerMiddleware`) is fan-out: any number
-  of `EventHandlerInterface<E>` beans can react to the same event type, unlike `HandlerMiddleware`
-  (exactly one handler per command/query type). `dispatch` has no `throws Exception` — it's called from
-  inside a `handle()` method that itself can't declare one, so the underlying checked exception is
-  wrapped once inside `EventBus`, not at every call site.
+- **Event bus** — a third bus (`EventBusInterface.dispatch(event)`), built like the
+  other two, but fan-out: any number of `EventHandlerInterface<E>` beans can react to the same event type,
+  including none. When a handler fails, the remaining ones still run, then the failure is thrown. The
+  handlers of an `AsyncEvent` run on a background pool after the commit (`AsyncEventMiddleware`).
 - **Event classes** live in the *publishing* module's `domain.event` package (e.g.
   `vantaCore.application.worklog.domain.event.TicketTimeWasLogged`) — they're the module's public,
   depended-upon surface for cross-module communication, unlike its repositories/aggregates.
@@ -107,12 +108,9 @@ domain event instead, and let an event handler living in the *owning* module rea
   its own module's command via `CommandBusInterface` — it doesn't call a repository/service directly
   either, to keep "how do I mutate this module's state" answerable only through that module's own
   commands.
-- **Circular-dependency gotcha**: `CommandBus`/`EventBus` each eagerly collect their *entire* handler
-  list in the constructor. If an `EventHandlerInterface` needs `CommandBusInterface` (to dispatch a
-  command in reaction to an event), inject it as `@Lazy CommandBusInterface` — otherwise you get a
-  genuine Spring construction-time cycle (`CommandBus` → a command handler that needs `EventBus` →
-  `EventBus` → this event handler → `CommandBus` again). See
-  `PropagateTimeSpentWhenTicketTimeWasLogged` for the pattern.
+- **No `@Lazy` needed for buses.** The library looks handlers up after the context has started, so a handler
+  can inject any bus directly. The `@Lazy CommandBusInterface` still found in older handlers dates from the
+  previous bus and is harmless.
 - **Exception — read-only lookups stay direct.** A handler needing to load/validate against another
   module's data *synchronously* (e.g. `UpsertTicketCommandHandler` loading the owning `ProjectAggregate`
   to validate `issueTypeId`/`statusId`, or returning a 404 before an HTTP response can be sent) keeps a

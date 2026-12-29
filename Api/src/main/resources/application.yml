@@ -53,6 +53,37 @@ spring:
       max-request-size: 30MB
 
 
+# messenger-java. The middleware run in this order, then the handlers. A middleware bean runs only on
+# the buses that list it here.
+messenger:
+  default-bus: command-bus
+  buses:
+    command-bus:
+      unwrap-exceptions: true
+      middleware:
+        - transactionMiddleware
+        - auditLoggingMiddleware
+        - correlationMiddleware
+        - requireDomainEventMiddleware
+        - resourceAuthorizationMiddleware
+        - validationMiddleware
+    query-bus:
+      unwrap-exceptions: true
+      middleware:
+        - transactionMiddleware
+        - correlationMiddleware
+        - requireDomainEventMiddleware
+        - resourceAuthorizationMiddleware
+        - validationMiddleware
+    event-bus:
+      unwrap-exceptions: true
+      default-middleware:
+        allow-no-handlers: true
+      middleware:
+        - domainEventRecordingMiddleware
+        - eventEnvelopeMiddleware
+        # last: hands the handlers of an AsyncEvent over to a background pool
+        - asyncEventMiddleware
 
 server:
   port: 80
@@ -129,3 +160,5 @@ springdoc:
 logging:
   level:
     root: INFO
+    # INFO logs every event that has no handler, which is normal here
+    io.github.mateuszbochen.messenger: WARN

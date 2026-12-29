@@ -62,6 +62,12 @@
 		</dependency>
 
 		<!-- end wep api -->
+		<!-- Command, query and event bus - see messenger.buses in application.yml -->
+		<dependency>
+			<groupId>io.github.mateuszbochen</groupId>
+			<artifactId>messenger-spring-boot-starter</artifactId>
+			<version>0.2.0</version>
+		</dependency>
 		<!-- Event publishing to RabbitMQ (transactional outbox relay) - only connects when
 		     app.messaging.enabled=true. -->
 		<dependency>

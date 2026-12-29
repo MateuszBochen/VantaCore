@@ -1,10 +1,10 @@
 package vantaCore.application.shared.application.command;
 
 import org.springframework.stereotype.Service;
-import vantaCore.application.messageBus.middleware.handler.HandlerInterface;
+import io.github.mateuszbochen.messenger.handler.MessageHandler;
 
 /**
  * C - command name
  */
-public interface CommandHandlerInterface<C> extends HandlerInterface<C, Void> {
+public interface CommandHandlerInterface<C> extends MessageHandler<C, Void> {
 }

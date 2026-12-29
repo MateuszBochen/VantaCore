@@ -7,7 +7,7 @@ import vantaCore.application.documentation.search.appliaction.service.PlatformDo
 import vantaCore.application.shared.application.event.EventHandlerInterface;
 
 // PlatformDocumentationWasUpdated is AsyncEvent-routed (runs on a background thread, see
-// EventHandlerMiddleware/EventAsyncExecutorConfig) - embedding a typical documentation save's
+// AsyncEventMiddleware/EventAsyncExecutorConfig) - embedding a typical documentation save's
 // chunks on CPU is slow enough that it shouldn't add latency to (or be able to fail) the PUT it
 // fires from.
 @Component

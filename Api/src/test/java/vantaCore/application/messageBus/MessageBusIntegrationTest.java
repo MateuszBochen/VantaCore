@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import vantaCore.IntegrationTestBase;
 import vantaCore.application.messageBus.BusTestFixtures.AsyncPingCommand;
 import vantaCore.application.messageBus.BusTestFixtures.CapturingSink;
+import vantaCore.application.messageBus.BusTestFixtures.EchoQuery;
 import vantaCore.application.messageBus.BusTestFixtures.FailingAsyncCommand;
 import vantaCore.application.messageBus.BusTestFixtures.FailingCommand;
 import vantaCore.application.messageBus.BusTestFixtures.Journal;
@@ -16,11 +17,15 @@ import vantaCore.application.messageBus.BusTestFixtures.NoOpCommand;
 import vantaCore.application.messageBus.BusTestFixtures.OptedOutCommand;
 import vantaCore.application.messageBus.BusTestFixtures.OrchestratingCommand;
 import vantaCore.application.messageBus.BusTestFixtures.PingCommand;
+import vantaCore.application.messageBus.BusTestFixtures.RejectedEvent;
 import vantaCore.application.messageBus.BusTestFixtures.SilentCommand;
 import vantaCore.application.messageBus.BusTestFixtures.SilentWritingCommand;
 import vantaCore.application.shared.application.command.CommandBusInterface;
+import vantaCore.application.shared.application.event.EventBusInterface;
 import vantaCore.application.shared.application.event.envelope.EventEnvelope;
 import vantaCore.application.shared.application.exception.UnprocessableEntityException;
+import vantaCore.application.shared.application.query.Item;
+import vantaCore.application.shared.application.query.QueryBusInterface;
 import vantaCore.application.shared.infrastructure.messaging.outbox.OutboxEventSink;
 
 import java.util.List;
@@ -37,6 +42,12 @@ class MessageBusIntegrationTest extends IntegrationTestBase {
 
     @Autowired
     private CommandBusInterface commandBus;
+
+    @Autowired
+    private QueryBusInterface queryBus;
+
+    @Autowired
+    private EventBusInterface eventBus;
 
     @Autowired
     private Journal journal;
@@ -175,6 +186,24 @@ class MessageBusIntegrationTest extends IntegrationTestBase {
 
         assertThat(rowCount(okId)).isOne();
         assertThat(rowCount(failingId)).isZero();
+    }
+
+    @Test
+    void returnsTheResultOfAQuery() throws Exception {
+        Item<String> item = this.queryBus.ask(new EchoQuery("hello"));
+
+        assertThat(item.resource()).isEqualTo("hello");
+    }
+
+    @Test
+    void rejectsMessageWithoutHandler() {
+        assertThatThrownBy(() -> this.queryBus.ask("unknown")).hasMessageContaining("No handler for message");
+    }
+
+    @Test
+    void clientErrorOfAnEventHandlerPassesUnchangedEvenWhenAnotherOneFailsToo() {
+        assertThatThrownBy(() -> this.eventBus.dispatch(new RejectedEvent("no")))
+            .isInstanceOf(UnprocessableEntityException.class);
     }
 
     private int rowCount(UUID id) {
