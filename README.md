@@ -86,7 +86,7 @@ docker compose -f .deploy/docker/docker-compose.yml up -d
 | Frontend     | http://localhost:5173                   |
 | API          | http://localhost:8083                   |
 | Swagger UI   | http://localhost:8083/swagger-ui.html   |
-| pgAdmin      | http://localhost:5050                   |
+| Flase (database client) | http://localhost:5050        |
 
 Then open http://localhost:5173/registration and create the first administrator account (this works only
 once — after an admin exists, further users are created from the admin panel).

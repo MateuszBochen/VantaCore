@@ -65,14 +65,17 @@ services:
     volumes:
       - ../../.data/rabbitmq/:/var/lib/rabbitmq
 
-  pgadmin:
-    image: dpage/pgadmin4
-    container_name: vantaCore-pgadmin
+  # Web client for the database: http://localhost:5050 (password: vantacore)
+  flase:
+    image: backen/flase:latest
+    container_name: vantaCore-flase
     environment:
-      PGADMIN_DEFAULT_EMAIL: vantacore@o2.pl
-      PGADMIN_DEFAULT_PASSWORD: vantacore
+      FLASE_CONNECTIONS: >-
+        [{"name": "VantaCore", "dsn": "postgresql://db:5432/vantacore", "username": "vantacore", "readOnly": false, "color": "#d9534f"}]
+      # users can use only connections above
+      FLASE_ALLOW_CUSTOM_CONNECTIONS: "false"
     ports:
-      - "5050:80"
+      - "5050:3001"
 
   api:
     container_name: vantaCore-api
